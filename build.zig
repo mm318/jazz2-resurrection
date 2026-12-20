@@ -53,12 +53,12 @@ pub fn build(b: *Build) void {
 
     const emsdk = b.dependency("emsdk", .{});
     const install_sdk = sdkCommand(b, emsdk);
-    install_sdk.addArgs(&.{ "install", "7.0.0" });
+    install_sdk.addArgs(&.{ "install", "7.0.5" });
 
     const activate_sdk = sdkCommand(b, emsdk);
-    activate_sdk.addArgs(&.{ "activate", "7.0.0" });
+    activate_sdk.addArgs(&.{ "activate", "7.0.5" });
     activate_sdk.step.dependOn(&install_sdk.step);
-    b.step("install-emsdk", "Install the pinned Emscripten 7.0.0 SDK").dependOn(&activate_sdk.step);
+    b.step("install-emsdk", "Install the pinned Emscripten 7.0.5 SDK").dependOn(&activate_sdk.step);
 
     const shader_tool = shaderCompiler(b);
     const install_shader = b.addInstallArtifact(shader_tool, .{});

@@ -1,10 +1,10 @@
 # Dependencies
 
-The Zig build uses vendored sources for these libraries:
+SDL 2.32.10 is fetched from the shared [SDL-zig](https://github.com/mm318/SDL-zig/tree/release-2.32.x) package, pinned in the root
+`build.zig.zon`. The Zig build uses vendored sources for the remaining libraries:
 
 | Directory | Version | Purpose |
 | --- | --- | --- |
-| `sdl` | 2.32.10 | Window, input, controllers, and queued audio |
 | `brotli` | 1.2.1 | Browser asset decompression (decoder only) |
 | `zlib` | 1.3.1 | Game data, PNG, and archive compression |
 | `ogg` | 1.3.5 | Ogg container |
@@ -18,10 +18,9 @@ The Zig build uses vendored sources for these libraries:
 | `parallel_hashmap`, `pdqsort`, `stb` | Bundled | Containers, sorting, and font rendering |
 
 The Brotli decoder is compiled directly with the pinned Emscripten SDK.
-Each other compiled dependency has its own `build.zig` and `build.zig.zon`. SDL is
-copied from the trimmed distribution in the sibling Destruct project, with its
-provenance and platform configuration described in `sdl/README.md`.
-The other existing bundled sources are retained from this repository.
+Each other compiled dependency has its own `build.zig` and `build.zig.zon`.
+The shared SDL package records its source provenance and platform options;
+the remaining bundled sources are retained from this repository.
 
 Linux uses system libcurl and OpenSSL for HTTPS. macOS uses system libcurl and
 Secure Transport; Windows uses WinHTTP and Schannel. Browser builds use the

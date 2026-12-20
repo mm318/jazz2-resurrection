@@ -43,7 +43,10 @@ Schannel. See [deps/README.md](deps/README.md) for the dependency inventory.
 
 ## Browser build
 
-Install the pinned Emscripten 7.0.0 SDK once:
+SDL 2.32.10 is fetched from the shared [SDL-zig](https://github.com/mm318/SDL-zig/tree/release-2.32.x) package at the commit pinned
+in `build.zig.zon`. Other library sources remain under `deps`.
+
+Install the pinned Emscripten 7.0.5 SDK once:
 
 ```sh
 zig build install-emsdk
