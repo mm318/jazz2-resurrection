@@ -1,6 +1,6 @@
 # Dependencies
 
-SDL 2.32.10 is fetched from the shared [SDL-zig](https://github.com/mm318/SDL-zig/tree/release-2.32.x) package, pinned in the root
+SDL 3.4.22 is fetched from the shared [SDL-zig](https://github.com/mm318/SDL-zig/tree/90c9a9dcfa4fb086d5d0f671dfc71d9bf2650352) package, pinned in the root
 `build.zig.zon`. The Zig build uses vendored sources for the remaining libraries:
 
 | Directory | Version | Purpose |

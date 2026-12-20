@@ -1,49 +1,38 @@
 #pragma once
 
-#if defined(WITH_IMGUI) && (defined(WITH_SDL2) || defined(WITH_SDL3))
+#if defined(WITH_IMGUI)
 
 #include <imgui.h>
 
-struct SDL_Renderer;
-struct SDL_Window;
-union SDL_Event;
-struct SDL_Cursor;
-#if defined(WITH_SDL3)
-// SDL3 renamed the game-controller subsystem to "gamepad"; alias the SDL2 spelling to the SDL3 struct so the
-// shared class/implementation keeps using the SDL_GameController name (a pointer to the same opaque type)
-typedef struct SDL_Gamepad SDL_GameController;
-#else
-typedef struct _SDL_GameController SDL_GameController;
-#endif
-typedef void* SDL_GLContext;
+#include <SDL3/SDL.h>
 
 namespace nCine::Backends
 {
 	/**
-		@brief Handles SDL2 input for ImGui
+		@brief Handles SDL3 input for ImGui
 		
-		Bridges SDL2 window and input events into the ImGui backend.
+		Bridges SDL3 window and input events into the ImGui backend.
 	*/
 	class ImGuiSdlInput
 	{
 	public:
 		/**
-		 * @brief Initializes the ImGui SDL2 input backend
+		 * @brief Initializes the ImGui SDL3 input backend
 		 *
-		 * @param window			SDL2 window to receive input from
+		 * @param window			SDL3 window to receive input from
 		 * @param glContextHandle	OpenGL context associated with the window
 		 */
 		static void Init(SDL_Window* window, SDL_GLContext glContextHandle);
-		/** @brief Shuts down the ImGui SDL2 input backend */
+		/** @brief Shuts down the ImGui SDL3 input backend */
 		static void Shutdown();
 		/** @brief Begins a new ImGui input frame */
 		static void NewFrame();
 		/** @brief Ends the current ImGui input frame */
 		static void EndFrame();
 		/**
-		 * @brief Processes a single SDL2 event for ImGui
+		 * @brief Processes a single SDL3 event for ImGui
 		 *
-		 * @param event		SDL2 event to process
+		 * @param event		SDL3 event to process
 		 * @return `true` if the event was consumed by ImGui
 		 */
 		static bool ProcessEvent(const SDL_Event* event);
@@ -88,7 +77,7 @@ namespace nCine::Backends
 		static bool _mouseCanUseGlobalState;
 
 		// Gamepad handling
-		static ImVector<SDL_GameController*> _gamepads;
+		static ImVector<SDL_Gamepad*> _gamepads;
 		static GamepadMode _gamepadMode;
 		static bool _wantUpdateGamepadsList;
 
@@ -98,7 +87,7 @@ namespace nCine::Backends
 		static float GetContentScaleForWindow(SDL_Window* window);
 		static float GetContentScaleForDisplay(int displayIndex);
 		static void CloseGamepads();
-		static void SetGamepadMode(GamepadMode mode, SDL_GameController** manualGamepadsArray, unsigned int manualGamepadsCount);
+		static void SetGamepadMode(GamepadMode mode, SDL_Gamepad** manualGamepadsArray, unsigned int manualGamepadsCount);
 		static void UpdateGamepads();
 		static void GetWindowSizeAndFramebufferScale(SDL_Window* window, SDL_Renderer* renderer, ImVec2* outSize, ImVec2* outFramebufferScale);
 

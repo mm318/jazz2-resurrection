@@ -10,13 +10,7 @@
 
 #include <IO/FileSystem.h>
 
-// A backend without an ImGui input glue (Qt5, every console) simply has no branch here, and the
-// overlay then draws without receiving input
-#if defined(WITH_GLFW)
-#include "../Backends/ImGuiGlfwInput.h"
-#elif (defined(WITH_SDL2) || defined(WITH_SDL3))
 #include "../Backends/ImGuiSdlInput.h"
-#endif
 
 #include <Shaders/Generated/DefaultImGui.h>
 
@@ -48,7 +42,7 @@ namespace nCine
 #if defined(IMGUI_HAS_DOCK)
 		io.ConfigFlags |= ImGuiConfigFlags_DockingEnable; // Enable Docking
 #endif
-#if defined(IMGUI_HAS_VIEWPORT) && (defined(WITH_RHI_GL) || defined(WITH_RHI_D3D11) || ((defined(WITH_RHI_VULKAN) || defined(WITH_RHI_METAL)) && (defined(WITH_SDL2) || defined(WITH_SDL3))))
+#if defined(IMGUI_HAS_VIEWPORT) && (defined(WITH_RHI_GL) || defined(WITH_RHI_D3D11) || defined(WITH_RHI_VULKAN) || defined(WITH_RHI_METAL))
 		// Multi-viewport platform windows need the renderer to draw into a window of its own: the OpenGL backend
 		// renders with raw GL into per-window GL contexts, Direct3D 11 into a per-window swap chain, Vulkan and Metal
 		// into an off-screen target presented into a per-window swap chain / layer. The remaining backends have no such path, so the
@@ -93,7 +87,7 @@ namespace nCine
 			SetupBuffersAndShader();
 		}
 
-#if defined(IMGUI_HAS_VIEWPORT) && (defined(WITH_RHI_GL) || defined(WITH_RHI_D3D11) || ((defined(WITH_RHI_VULKAN) || defined(WITH_RHI_METAL)) && (defined(WITH_SDL2) || defined(WITH_SDL3))))
+#if defined(IMGUI_HAS_VIEWPORT) && (defined(WITH_RHI_GL) || defined(WITH_RHI_D3D11) || defined(WITH_RHI_VULKAN) || defined(WITH_RHI_METAL))
 		PrepareForViewports();
 #endif
 
@@ -215,11 +209,7 @@ namespace nCine
 
 	void ImGuiDrawing::NewFrame()
 	{
-#if defined(WITH_GLFW)
-		ImGuiGlfwInput::NewFrame();
-#elif (defined(WITH_SDL2) || defined(WITH_SDL3))
 		ImGuiSdlInput::NewFrame();
-#endif
 
 #if !defined(IMGUI_HAS_VIEWPORT)
 		// _projectionMatrix must be recaltulated when the main window moves if viewports are active
@@ -265,11 +255,7 @@ namespace nCine
 		ImGui::EndFrame();
 		ImGui::Render();
 
-#if defined(WITH_GLFW)
-		ImGuiGlfwInput::EndFrame();
-#elif (defined(WITH_SDL2) || defined(WITH_SDL3))
 		ImGuiSdlInput::EndFrame();
-#endif
 
 		ImGuiIO& io = ImGui::GetIO();
 		if (io.WantCaptureKeyboard) {
@@ -309,7 +295,7 @@ namespace nCine
 	{
 		// FIXME: Consider backing up and restoring
 		if (tex->Status == ImTextureStatus_WantCreate || tex->Status == ImTextureStatus_WantUpdates) {
-#ifdef GL_UNPACK_ROW_LENGTH // Not on WebGL/ES
+#if defined(GL_UNPACK_ROW_LENGTH
 			glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
 #endif
 #ifdef GL_UNPACK_ALIGNMENT
@@ -356,7 +342,7 @@ namespace nCine
 			RHI::Texture* texturePtr = (RHI::Texture*)(intptr_t)tex->TexID;
 			texturePtr->Bind();
 
-#ifdef GL_UNPACK_ROW_LENGTH // Not on WebGL/ES
+#if defined(GL_UNPACK_ROW_LENGTH
 			glPixelStorei(GL_UNPACK_ROW_LENGTH, tex->Width);
 			for (ImTextureRect& r : tex->Updates) {
 				texturePtr->TexSubImage2D(0, r.x, r.y, r.w, r.h, PixelFormat::RGBA8, false, tex->GetPixelsAt(r.x, r.y));
@@ -621,7 +607,7 @@ namespace nCine
 		RHI::Device::SetBlendingState(blendingState);
 	}
 
-#if defined(IMGUI_HAS_VIEWPORT) && !defined(WITH_RHI_GL) && (defined(WITH_RHI_D3D11) || ((defined(WITH_RHI_VULKAN) || defined(WITH_RHI_METAL)) && (defined(WITH_SDL2) || defined(WITH_SDL3))))
+#if defined(IMGUI_HAS_VIEWPORT) && !defined(WITH_RHI_GL) && (defined(WITH_RHI_D3D11) || defined(WITH_RHI_VULKAN) || defined(WITH_RHI_METAL))
 	namespace
 	{
 		// Viewport sizes are in ImGui units, a swap chain needs pixels
@@ -887,7 +873,7 @@ namespace nCine
 		RHI::Device::EndAuxiliaryFrame();
 		RHI::Device::SetViewport(previousViewport);
 	}
-#elif defined(IMGUI_HAS_VIEWPORT) && (defined(WITH_RHI_VULKAN) || defined(WITH_RHI_METAL)) && (defined(WITH_SDL2) || defined(WITH_SDL3))
+#elif defined(IMGUI_HAS_VIEWPORT) && (defined(WITH_RHI_VULKAN) || defined(WITH_RHI_METAL))
 	// The Vulkan and Metal multi-viewport path keeps everything it can inside the ordinary RHI: a platform window's contents
 	// are rendered into an off-screen render target like any other pass (so the usual top-down rows, scissor
 	// mapping and pipeline caches apply), and only the presentation is backend business - the device blits that

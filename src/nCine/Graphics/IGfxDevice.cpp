@@ -28,13 +28,8 @@ namespace nCine
 
 		if (event->windowInnerWidth > 0 && event->windowInnerHeight > 0) {
 			IGfxDevice* gfxDevice = static_cast<IGfxDevice*>(userData);
-#if defined(EMSCRIPTEN_USE_PORT_CONTRIB_GLFW3)
-			// `contrib.glfw3` should handle HiDPI automatically
-			gfxDevice->SetResolutionInternal(static_cast<int>(event->windowInnerWidth), static_cast<int>(event->windowInnerHeight));
-#else
 			float pixelRatio = emscripten_get_device_pixel_ratio();
 			gfxDevice->SetResolutionInternal(static_cast<int>(event->windowInnerWidth * pixelRatio), static_cast<int>(event->windowInnerHeight * pixelRatio));
-#endif
 		}
 		return true;
 	}
@@ -52,29 +47,13 @@ namespace nCine
 		gfxDevice->_isFullscreen = event->isFullscreen;
 
 		if (event->elementWidth > 0 && event->elementHeight > 0) {
-#if defined(EMSCRIPTEN_USE_PORT_CONTRIB_GLFW3)
-			// `contrib.glfw3` should handle HiDPI automatically
-			gfxDevice->SetResolutionInternal(static_cast<int>(event->elementWidth), static_cast<int>(event->elementHeight));
-#else
 			float pixelRatio = emscripten_get_device_pixel_ratio();
 			gfxDevice->SetResolutionInternal(static_cast<int>(event->elementWidth * pixelRatio), static_cast<int>(event->elementHeight * pixelRatio));
-#endif
 		}
 
 		return true;
 	}
 
-#if defined(WITH_GLFW)
-	bool IGfxDevice::EmscriptenHandleFocus(int eventType, const EmscriptenFocusEvent* event, void* userData)
-	{
-		if (eventType == EMSCRIPTEN_EVENT_FOCUS) {
-			theApplication().SetFocus(true);
-		} else if (eventType == EMSCRIPTEN_EVENT_BLUR) {
-			theApplication().SetFocus(false);
-		}
-		return true;
-	}
-#endif
 #endif
 
 	IGfxDevice::IGfxDevice(const WindowMode& windowMode, const ContextInfo& contextInfo, const DisplayMode& displayMode)
@@ -86,15 +65,9 @@ namespace nCine
 		double cssHeight = 0.0;
 		// Referring to the first element of type <canvas> in the DOM
 		emscripten_get_element_css_size("canvas", &cssWidth, &cssHeight);
-#if defined(EMSCRIPTEN_USE_PORT_CONTRIB_GLFW3)
-		// `contrib.glfw3` should handle HiDPI automatically
-		_width = static_cast<int>(cssWidth);
-		_height = static_cast<int>(cssHeight);
-#else
 		float pixelRatio = emscripten_get_device_pixel_ratio();
 		_width = static_cast<int>(cssWidth * pixelRatio);
 		_height = static_cast<int>(cssHeight * pixelRatio);
-#endif
 
 		_drawableWidth = _width;
 		_drawableHeight = _height;
@@ -109,11 +82,6 @@ namespace nCine
 		emscripten_set_resize_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, this, true, IGfxDevice::EmscriptenHandleResize);
 		emscripten_set_fullscreenchange_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, this, true, IGfxDevice::EmscriptenHandleFullscreen);
 
-#if defined(WITH_GLFW)
-		// GLFW does not seem to correctly handle Emscripten focus and blur events
-		emscripten_set_blur_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, nullptr, true, IGfxDevice::EmscriptenHandleFocus);
-		emscripten_set_focus_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, nullptr, true, IGfxDevice::EmscriptenHandleFocus);
-#endif
 #endif
 
 		_currentVideoMode.Width = _width;
@@ -126,8 +94,6 @@ namespace nCine
 
 	/**
 	 * @brief Returns the number of connected monitors
-	 *
-	 * @internal Having this method inlined does not seem to work correctly with Qt5 on Linux.
 	 */
 	unsigned int IGfxDevice::GetMonitorCount() const
 	{

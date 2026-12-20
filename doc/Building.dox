@@ -3,8 +3,8 @@
 The game is built with Zig 0.17.1 on Linux, Windows, macOS, and Emscripten.
 See the repository README for platform prerequisites and build/run commands.
 
-The build creates separate Shared, nCine, and Jazz2 game libraries. SDL2 provides
-windowing, input, controllers, and queued audio. Rendering uses desktop OpenGL
+The build creates separate Shared, nCine, and Jazz2 game libraries. SDL3 provides
+windowing, input, controllers, and streamed audio. Rendering uses desktop OpenGL
 3.3 or WebGL 2. Codec and scripting dependencies have individual Zig builds in
 @cpp deps/ @ce.
 

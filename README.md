@@ -10,7 +10,7 @@ builds load the same prepared assets.
 ## Build and play
 
 Use [Zig 0.17.1](https://ziglang.org/download/). Linux, Windows, macOS, and
-WebAssembly are supported, using SDL 2.32.10 for windowing, input, and audio.
+WebAssembly are supported. SDL 3.4.22 is always enabled for windowing, input, and audio.
 Desktop rendering uses OpenGL 3.3; browsers use WebGL 2.
 
 On Ubuntu, install the native system development libraries:
@@ -43,7 +43,7 @@ Schannel. See [deps/README.md](deps/README.md) for the dependency inventory.
 
 ## Browser build
 
-SDL 2.32.10 is fetched from the shared [SDL-zig](https://github.com/mm318/SDL-zig/tree/release-2.32.x) package at the commit pinned
+SDL 3.4.22 is fetched from the shared [SDL-zig](https://github.com/mm318/SDL-zig/tree/90c9a9dcfa4fb086d5d0f671dfc71d9bf2650352) package at the commit pinned
 in `build.zig.zon`. Other library sources remain under `deps`.
 
 Install the pinned Emscripten 7.0.5 SDK once:
@@ -83,7 +83,7 @@ zig build tools                 # Host ShaderCompiler and AssetPacker
 zig build shader-compiler
 zig build asset-packer
 zig build shaders               # Generate shader headers in the build cache
-zig build test                  # Shared-library, audio, and asset-tool checks
+zig build test                  # Shared-library, SDL, audio, and asset-tool checks
 ```
 
 Normal game builds generate shader headers automatically from `src/Shaders`.

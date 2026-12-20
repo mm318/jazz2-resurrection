@@ -138,7 +138,6 @@ namespace Jazz2::UI::Menu
 				_isDirty = true;
 			});
 #endif
-#if (defined(WITH_SDL2) || defined(WITH_SDL3))
 		// TRANSLATORS: Menu item in Options > Controls section, enables the extra features of PlayStation controllers
 		list->Add<ChoiceItem>(_("Extended PlayStation™ Support"),
 			// TRANSLATORS: Option for on/off items in Options > Controls section
@@ -150,7 +149,6 @@ namespace Jazz2::UI::Menu
 				theApplication().EnablePlayStationExtendedSupport(PreferencesCache::PlayStationExtendedSupport);
 				_isDirty = true;
 			});
-#endif
 
 		// TRANSLATORS: Menu item in Options > Controls section
 		list->Add<ListItem>(_("Input Diagnostics"), [root]() {

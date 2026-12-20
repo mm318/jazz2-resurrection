@@ -1,65 +1,4 @@
-#if defined(WITH_SDL2) || defined(WITH_SDL3)
-
 #include "SdlInputManager.h"
-
-#if defined(WITH_SDL3)
-// SDL3 keycode renames: the lowercase-letter keycodes became uppercase-named (same numeric values), a few
-// punctuation keys were renamed, and the KMOD_* modifier flags gained an SDL_ prefix. Scancodes (SDL_SCANCODE_*)
-// are unchanged. These shims keep the large keySymValueToEnum()/enumToKeysValue() switch statements shared.
-// The KMOD_* names are also mapped in <SDL3/SDL_oldnames.h> (as sentinels when old names are disabled), so
-// #undef them first to avoid redefinition warnings.
-#undef KMOD_LSHIFT
-#undef KMOD_RSHIFT
-#undef KMOD_LCTRL
-#undef KMOD_RCTRL
-#undef KMOD_LALT
-#undef KMOD_RALT
-#undef KMOD_LGUI
-#undef KMOD_RGUI
-#undef KMOD_NUM
-#undef KMOD_CAPS
-#undef KMOD_MODE
-#define SDLK_a SDLK_A
-#define SDLK_b SDLK_B
-#define SDLK_c SDLK_C
-#define SDLK_d SDLK_D
-#define SDLK_e SDLK_E
-#define SDLK_f SDLK_F
-#define SDLK_g SDLK_G
-#define SDLK_h SDLK_H
-#define SDLK_i SDLK_I
-#define SDLK_j SDLK_J
-#define SDLK_k SDLK_K
-#define SDLK_l SDLK_L
-#define SDLK_m SDLK_M
-#define SDLK_n SDLK_N
-#define SDLK_o SDLK_O
-#define SDLK_p SDLK_P
-#define SDLK_q SDLK_Q
-#define SDLK_r SDLK_R
-#define SDLK_s SDLK_S
-#define SDLK_t SDLK_T
-#define SDLK_u SDLK_U
-#define SDLK_v SDLK_V
-#define SDLK_w SDLK_W
-#define SDLK_x SDLK_X
-#define SDLK_y SDLK_Y
-#define SDLK_z SDLK_Z
-#define SDLK_QUOTE SDLK_APOSTROPHE
-#define SDLK_QUOTEDBL SDLK_DBLAPOSTROPHE
-#define SDLK_BACKQUOTE SDLK_GRAVE
-#define KMOD_LSHIFT SDL_KMOD_LSHIFT
-#define KMOD_RSHIFT SDL_KMOD_RSHIFT
-#define KMOD_LCTRL SDL_KMOD_LCTRL
-#define KMOD_RCTRL SDL_KMOD_RCTRL
-#define KMOD_LALT SDL_KMOD_LALT
-#define KMOD_RALT SDL_KMOD_RALT
-#define KMOD_LGUI SDL_KMOD_LGUI
-#define KMOD_RGUI SDL_KMOD_RGUI
-#define KMOD_NUM SDL_KMOD_NUM
-#define KMOD_CAPS SDL_KMOD_CAPS
-#define KMOD_MODE SDL_KMOD_MODE
-#endif
 
 namespace nCine::Backends
 {
@@ -76,11 +15,11 @@ namespace nCine::Backends
 			case SDLK_ESCAPE:			return Keys::Escape;
 			case SDLK_SPACE:			return Keys::Space;
 			case SDLK_EXCLAIM:			return Keys::Exclaim;
-			case SDLK_QUOTEDBL:			return Keys::QuoteDbl;
+			case SDLK_DBLAPOSTROPHE:			return Keys::QuoteDbl;
 			case SDLK_HASH:				return Keys::Hash;
 			case SDLK_DOLLAR:			return Keys::Dollar;
 			case SDLK_AMPERSAND:		return Keys::Ampersand;
-			case SDLK_QUOTE:			return Keys::Quote;
+			case SDLK_APOSTROPHE:			return Keys::Quote;
 			case SDLK_LEFTPAREN:		return Keys::LeftParen;
 			case SDLK_RIGHTPAREN:		return Keys::RightParen;
 			case SDLK_ASTERISK:			return Keys::Asterisk;
@@ -112,33 +51,33 @@ namespace nCine::Backends
 			case SDLK_RIGHTBRACKET:		return Keys::RightBracket;
 			case SDLK_CARET:			return Keys::Caret;
 			case SDLK_UNDERSCORE:		return Keys::Underscore;
-			case SDLK_BACKQUOTE:		return Keys::Backquote;
-			case SDLK_a:				return Keys::A;
-			case SDLK_b:				return Keys::B;
-			case SDLK_c:				return Keys::C;
-			case SDLK_d:				return Keys::D;
-			case SDLK_e:				return Keys::E;
-			case SDLK_f:				return Keys::F;
-			case SDLK_g:				return Keys::G;
-			case SDLK_h:				return Keys::H;
-			case SDLK_i:				return Keys::I;
-			case SDLK_j:				return Keys::J;
-			case SDLK_k:				return Keys::K;
-			case SDLK_l:				return Keys::L;
-			case SDLK_m:				return Keys::M;
-			case SDLK_n:				return Keys::N;
-			case SDLK_o:				return Keys::O;
-			case SDLK_p:				return Keys::P;
-			case SDLK_q:				return Keys::Q;
-			case SDLK_r:				return Keys::R;
-			case SDLK_s:				return Keys::S;
-			case SDLK_t:				return Keys::T;
-			case SDLK_u:				return Keys::U;
-			case SDLK_v:				return Keys::V;
-			case SDLK_w:				return Keys::W;
-			case SDLK_x:				return Keys::X;
-			case SDLK_y:				return Keys::Y;
-			case SDLK_z:				return Keys::Z;
+			case SDLK_GRAVE:		return Keys::Backquote;
+			case SDLK_A:				return Keys::A;
+			case SDLK_B:				return Keys::B;
+			case SDLK_C:				return Keys::C;
+			case SDLK_D:				return Keys::D;
+			case SDLK_E:				return Keys::E;
+			case SDLK_F:				return Keys::F;
+			case SDLK_G:				return Keys::G;
+			case SDLK_H:				return Keys::H;
+			case SDLK_I:				return Keys::I;
+			case SDLK_J:				return Keys::J;
+			case SDLK_K:				return Keys::K;
+			case SDLK_L:				return Keys::L;
+			case SDLK_M:				return Keys::M;
+			case SDLK_N:				return Keys::N;
+			case SDLK_O:				return Keys::O;
+			case SDLK_P:				return Keys::P;
+			case SDLK_Q:				return Keys::Q;
+			case SDLK_R:				return Keys::R;
+			case SDLK_S:				return Keys::S;
+			case SDLK_T:				return Keys::T;
+			case SDLK_U:				return Keys::U;
+			case SDLK_V:				return Keys::V;
+			case SDLK_W:				return Keys::W;
+			case SDLK_X:				return Keys::X;
+			case SDLK_Y:				return Keys::Y;
+			case SDLK_Z:				return Keys::Z;
 			case SDLK_DELETE:			return Keys::Delete;
 
 			case SDLK_KP_0:				return Keys::NumPad0;
@@ -216,17 +155,17 @@ namespace nCine::Backends
 		int result = 0;
 
 		if (keymod != 0) {
-			result |= (keymod & KMOD_LSHIFT) ? KeyMod::LShift : 0;
-			result |= (keymod & KMOD_RSHIFT) ? KeyMod::RShift : 0;
-			result |= (keymod & KMOD_LCTRL) ? KeyMod::LCtrl : 0;
-			result |= (keymod & KMOD_RCTRL) ? KeyMod::RCtrl : 0;
-			result |= (keymod & KMOD_LALT) ? KeyMod::LAlt : 0;
-			result |= (keymod & KMOD_RALT) ? KeyMod::RAlt : 0;
-			result |= (keymod & KMOD_LGUI) ? KeyMod::LSuper : 0;
-			result |= (keymod & KMOD_RGUI) ? KeyMod::RSuper : 0;
-			result |= (keymod & KMOD_NUM) ? KeyMod::NumLock : 0;
-			result |= (keymod & KMOD_CAPS) ? KeyMod::CapsLock : 0;
-			result |= (keymod & KMOD_MODE) ? KeyMod::Mode : 0;
+			result |= (keymod & SDL_KMOD_LSHIFT) ? KeyMod::LShift : 0;
+			result |= (keymod & SDL_KMOD_RSHIFT) ? KeyMod::RShift : 0;
+			result |= (keymod & SDL_KMOD_LCTRL) ? KeyMod::LCtrl : 0;
+			result |= (keymod & SDL_KMOD_RCTRL) ? KeyMod::RCtrl : 0;
+			result |= (keymod & SDL_KMOD_LALT) ? KeyMod::LAlt : 0;
+			result |= (keymod & SDL_KMOD_RALT) ? KeyMod::RAlt : 0;
+			result |= (keymod & SDL_KMOD_LGUI) ? KeyMod::LSuper : 0;
+			result |= (keymod & SDL_KMOD_RGUI) ? KeyMod::RSuper : 0;
+			result |= (keymod & SDL_KMOD_NUM) ? KeyMod::NumLock : 0;
+			result |= (keymod & SDL_KMOD_CAPS) ? KeyMod::CapsLock : 0;
+			result |= (keymod & SDL_KMOD_MODE) ? KeyMod::Mode : 0;
 		}
 
 		return result;
@@ -245,11 +184,11 @@ namespace nCine::Backends
 			case Keys::Escape:				return SDLK_ESCAPE;
 			case Keys::Space:				return SDLK_SPACE;
 			case Keys::Exclaim:				return SDLK_EXCLAIM;
-			case Keys::QuoteDbl:			return SDLK_QUOTEDBL;
+			case Keys::QuoteDbl:			return SDLK_DBLAPOSTROPHE;
 			case Keys::Hash:				return SDLK_HASH;
 			case Keys::Dollar:				return SDLK_DOLLAR;
 			case Keys::Ampersand:			return SDLK_AMPERSAND;
-			case Keys::Quote:				return SDLK_QUOTE;
+			case Keys::Quote:				return SDLK_APOSTROPHE;
 			case Keys::LeftParen:			return SDLK_LEFTPAREN;
 			case Keys::RightParen:			return SDLK_RIGHTPAREN;
 			case Keys::Asterisk:			return SDLK_ASTERISK;
@@ -281,33 +220,33 @@ namespace nCine::Backends
 			case Keys::RightBracket:		return SDLK_RIGHTBRACKET;
 			case Keys::Caret:				return SDLK_CARET;
 			case Keys::Underscore:			return SDLK_UNDERSCORE;
-			case Keys::Backquote:			return SDLK_BACKQUOTE;
-			case Keys::A:					return SDLK_a;
-			case Keys::B:					return SDLK_b;
-			case Keys::C:					return SDLK_c;
-			case Keys::D:					return SDLK_d;
-			case Keys::E:					return SDLK_e;
-			case Keys::F:					return SDLK_f;
-			case Keys::G:					return SDLK_g;
-			case Keys::H:					return SDLK_h;
-			case Keys::I:					return SDLK_i;
-			case Keys::J:					return SDLK_j;
-			case Keys::K:					return SDLK_k;
-			case Keys::L:					return SDLK_l;
-			case Keys::M:					return SDLK_m;
-			case Keys::N:					return SDLK_n;
-			case Keys::O:					return SDLK_o;
-			case Keys::P:					return SDLK_p;
-			case Keys::Q:					return SDLK_q;
-			case Keys::R:					return SDLK_r;
-			case Keys::S:					return SDLK_s;
-			case Keys::T:					return SDLK_t;
-			case Keys::U:					return SDLK_u;
-			case Keys::V:					return SDLK_v;
-			case Keys::W:					return SDLK_w;
-			case Keys::X:					return SDLK_x;
-			case Keys::Y:					return SDLK_y;
-			case Keys::Z:					return SDLK_z;
+			case Keys::Backquote:			return SDLK_GRAVE;
+			case Keys::A:					return SDLK_A;
+			case Keys::B:					return SDLK_B;
+			case Keys::C:					return SDLK_C;
+			case Keys::D:					return SDLK_D;
+			case Keys::E:					return SDLK_E;
+			case Keys::F:					return SDLK_F;
+			case Keys::G:					return SDLK_G;
+			case Keys::H:					return SDLK_H;
+			case Keys::I:					return SDLK_I;
+			case Keys::J:					return SDLK_J;
+			case Keys::K:					return SDLK_K;
+			case Keys::L:					return SDLK_L;
+			case Keys::M:					return SDLK_M;
+			case Keys::N:					return SDLK_N;
+			case Keys::O:					return SDLK_O;
+			case Keys::P:					return SDLK_P;
+			case Keys::Q:					return SDLK_Q;
+			case Keys::R:					return SDLK_R;
+			case Keys::S:					return SDLK_S;
+			case Keys::T:					return SDLK_T;
+			case Keys::U:					return SDLK_U;
+			case Keys::V:					return SDLK_V;
+			case Keys::W:					return SDLK_W;
+			case Keys::X:					return SDLK_X;
+			case Keys::Y:					return SDLK_Y;
+			case Keys::Z:					return SDLK_Z;
 			case Keys::Delete:				return SDLK_DELETE;
 
 			case Keys::NumPad0:				return SDLK_KP_0;
@@ -528,5 +467,3 @@ namespace nCine::Backends
 		// clang-format on
 	}
 }
-
-#endif

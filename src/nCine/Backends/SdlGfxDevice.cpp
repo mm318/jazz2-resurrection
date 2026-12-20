@@ -1,5 +1,3 @@
-#if defined(WITH_SDL2) || defined(WITH_SDL3)
-
 #include "SdlGfxDevice.h"
 #include "../Graphics/ITextureLoader.h"
 #include "SdlAuxiliaryWindow.h"
@@ -11,44 +9,14 @@
 
 #include "../Graphics/RHI/Rhi.h"
 
-#if defined(WITH_RHI_D3D11) && defined(WITH_SDL2)
-// SDL2 only: the native HWND the DXGI swap chain is created for is obtained through SDL_syswm.h.
-// SDL3 removed SDL_syswm.h entirely (the HWND is read from the window property store instead, see initDevice).
-#if defined(__HAS_LOCAL_SDL)
-#include "SDL2/SDL_syswm.h"
-#else
-#include <SDL_syswm.h>
-#endif
-#endif
-
 #if defined(WITH_RHI_VULKAN)
 // SDL_WINDOW_VULKAN + the drawable-size query for the Vulkan swap-chain window (the surface itself is
 // created inside VulkanDevice from this window via SDL_Vulkan_CreateSurface)
-#if defined(WITH_SDL3)
-#if defined(__HAS_LOCAL_SDL3)
-#include "SDL3/SDL_vulkan.h"
-#else
 #include <SDL3/SDL_vulkan.h>
-#endif
-#elif defined(__HAS_LOCAL_SDL)
-#include "SDL2/SDL_vulkan.h"
-#else
-#include <SDL_vulkan.h>
-#endif
 #elif defined(WITH_RHI_METAL)
 // SDL_WINDOW_METAL + the drawable-size query for the Metal window (the Metal view and its CAMetalLayer are
 // created inside MetalDevice from this window via SDL_Metal_CreateView)
-#if defined(WITH_SDL3)
-#if defined(__HAS_LOCAL_SDL3)
-#include "SDL3/SDL_metal.h"
-#else
 #include <SDL3/SDL_metal.h>
-#endif
-#elif defined(__HAS_LOCAL_SDL)
-#include "SDL2/SDL_metal.h"
-#else
-#include <SDL_metal.h>
-#endif
 #endif
 
 #if defined(WITH_GLEW)
@@ -64,37 +32,12 @@
 #include <emscripten/html5.h>
 #endif
 
-// A handful of SDL2 window flags/helpers were renamed in SDL3; these keep the shared window-creation code
-// readable without an #if at every use site
-#if defined(WITH_SDL3)
-#define NCINE_SDL_WINDOW_HIGHDPI SDL_WINDOW_HIGH_PIXEL_DENSITY
-#define NCINE_SDL_WINDOW_FULLSCREEN_DESKTOP SDL_WINDOW_FULLSCREEN
-#define NCINE_SDL_BOOL(x) (x)
-// SDL3 renamed the alpha-less packed pixel formats to an "X" prefix. <SDL3/SDL_oldnames.h> maps the old names
-// as error sentinels (old names disabled), so #undef then remap them to keep the convertVideoModeInfo switch shared.
-#undef SDL_PIXELFORMAT_RGB444
-#undef SDL_PIXELFORMAT_RGB555
-#undef SDL_PIXELFORMAT_BGR555
-#undef SDL_PIXELFORMAT_RGB888
-#undef SDL_PIXELFORMAT_BGR888
-#define SDL_PIXELFORMAT_RGB444 SDL_PIXELFORMAT_XRGB4444
-#define SDL_PIXELFORMAT_RGB555 SDL_PIXELFORMAT_XRGB1555
-#define SDL_PIXELFORMAT_BGR555 SDL_PIXELFORMAT_XBGR1555
-#define SDL_PIXELFORMAT_RGB888 SDL_PIXELFORMAT_XRGB8888
-#define SDL_PIXELFORMAT_BGR888 SDL_PIXELFORMAT_XBGR8888
-#else
-#define NCINE_SDL_WINDOW_HIGHDPI SDL_WINDOW_ALLOW_HIGHDPI
-#define NCINE_SDL_WINDOW_FULLSCREEN_DESKTOP SDL_WINDOW_FULLSCREEN_DESKTOP
-#define NCINE_SDL_BOOL(x) ((x) ? SDL_TRUE : SDL_FALSE)
-#endif
-
 namespace nCine::Backends
 {
 
 	SDL_Window* SdlGfxDevice::_windowHandle = nullptr;
 	SDL_GLContext SdlGfxDevice::_glContextHandle;
 
-#if defined(WITH_SDL3)
 	namespace
 	{
 		// SDL3 identifies displays by an opaque SDL_DisplayID rather than a 0-based index. The engine's _monitors
@@ -133,12 +76,11 @@ namespace nCine::Backends
 			return id;
 		}
 	}
-#endif
 
 	SdlGfxDevice::SdlGfxDevice(const WindowMode& windowMode, const ContextInfo& contextInfo, const DisplayMode& displayMode)
 		: IGfxDevice(windowMode, contextInfo, displayMode)
 	{
-		InitGraphics(windowMode.HasWindowScaling);
+		InitGraphics();
 		UpdateMonitors();
 		InitDevice(windowMode.WindowPositionX, windowMode.WindowPositionY, windowMode.IsResizable);
 
@@ -154,11 +96,7 @@ namespace nCine::Backends
 		// Uniform across backends: tears down the D3D11 / Vulkan / Metal device + swap chain, no-op on OpenGL / software
 		RHI::Device::DestroySwapchain();
 #if !defined(WITH_RHI_D3D11) && !defined(WITH_RHI_VULKAN) && !defined(WITH_RHI_METAL)
-#if defined(WITH_SDL3)
 		SDL_GL_DestroyContext(_glContextHandle);
-#else
-		SDL_GL_DeleteContext(_glContextHandle);
-#endif
 		_glContextHandle = nullptr;
 #endif
 		SDL_DestroyWindow(_windowHandle);
@@ -171,18 +109,9 @@ namespace nCine::Backends
 	void SdlGfxDevice::QueryDrawableSize(SDL_Window* windowHandle, int fallbackWidth, int fallbackHeight, int& width, int& height)
 	{
 		// The one place that knows how the active backend measures a window's pixel size
-#if defined(WITH_SDL3)
 		// SDL3 removed SDL_GL_GetDrawableSize / SDL_Vulkan_GetDrawableSize; the pixel (drawable) size of any
 		// window is now queried uniformly through SDL_GetWindowSizeInPixels
 		SDL_GetWindowSizeInPixels(windowHandle, &width, &height);
-#elif defined(WITH_RHI_VULKAN)
-		SDL_Vulkan_GetDrawableSize(windowHandle, &width, &height);
-#elif defined(WITH_RHI_METAL)
-		// The layer's drawable size once the Metal view exists, the window's pixel size before
-		SDL_Metal_GetDrawableSize(windowHandle, &width, &height);
-#else
-		SDL_GL_GetDrawableSize(windowHandle, &width, &height);
-#endif
 		if (width <= 0 || height <= 0) {
 			width = fallbackWidth;
 			height = fallbackHeight;
@@ -203,9 +132,7 @@ namespace nCine::Backends
 	{
 		_isFullscreen = fullscreen;
 
-#if defined(WITH_SDL3)
-		// SDL3: SDL_SetWindowFullscreen takes a bool; the fullscreen video mode (or desktop/borderless when
-		// NULL) is chosen separately via SDL_SetWindowFullscreenMode. SDL_WINDOW_FULLSCREEN_DESKTOP is gone.
+		// A null fullscreen mode selects borderless desktop fullscreen.
 #if defined(DEATH_TARGET_EMSCRIPTEN)
 		SDL_SetWindowFullscreen(_windowHandle, fullscreen);
 		if (width > 0 && height > 0) {
@@ -232,31 +159,6 @@ namespace nCine::Backends
 			}
 		}
 #endif
-#elif defined(DEATH_TARGET_EMSCRIPTEN)
-		SDL_SetWindowFullscreen(_windowHandle, fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
-		if (width > 0 && height > 0) {
-			_width = width;
-			_height = height;
-		}
-#else
-		if (fullscreen) {
-			if (width <= 0 || height <= 0) {
-				SDL_SetWindowFullscreen(_windowHandle, SDL_WINDOW_FULLSCREEN_DESKTOP);
-			} else {
-				_width = width;
-				_height = height;
-				SDL_SetWindowFullscreen(_windowHandle, SDL_WINDOW_FULLSCREEN);
-				SDL_SetWindowSize(_windowHandle, width, height);
-			}
-		} else {
-			SDL_SetWindowFullscreen(_windowHandle, 0);
-			if (width > 0 && height > 0) {
-				_width = width;
-				_height = height;
-				SDL_SetWindowSize(_windowHandle, width, height);
-			}
-		}
-#endif
 
 		SDL_GetWindowSize(_windowHandle, &_width, &_height);
 		QueryDrawableSize(_windowHandle, _width, _height, _drawableWidth, _drawableHeight);
@@ -265,7 +167,7 @@ namespace nCine::Backends
 
 	void SdlGfxDevice::SyncFullscreenState()
 	{
-		// Fullscreen is asynchronous on SDL3 (incl. `sdl2-compat`), so the flag can lag behind the request
+		// Fullscreen is asynchronous on SDL3, so the flag can lag behind the request
 		// or never be set at all - only its changes are followed, otherwise a resize would undo the request
 		const bool isWindowFullscreen = (SDL_GetWindowFlags(_windowHandle) & SDL_WINDOW_FULLSCREEN) != 0;
 		if (_isWindowFullscreen != isWindowFullscreen) {
@@ -309,20 +211,11 @@ namespace nCine::Backends
 		const unsigned int bytesPerPixel = image->GetTexFormat().GetChannelCount();
 		const int pitch = image->GetWidth() * bytesPerPixel;
 		void* pixels = reinterpret_cast<void*>(const_cast<std::uint8_t*>(image->GetPixels()));
-#if defined(WITH_SDL3)
-		// SDL3: SDL_CreateRGBSurfaceWithFormatFrom -> SDL_CreateSurfaceFrom (reordered args, no bit-depth
-		// parameter), SDL_FreeSurface -> SDL_DestroySurface, and SDL_PIXELFORMAT_BGR888 -> SDL_PIXELFORMAT_XBGR8888
 		// RGBA32/RGB24 rather than the packed names, so the channel order holds on a big-endian machine too
 		const SDL_PixelFormat pixelFormat = (bytesPerPixel == 4) ? SDL_PIXELFORMAT_RGBA32 : SDL_PIXELFORMAT_RGB24;
 		SDL_Surface* surface = SDL_CreateSurfaceFrom(image->GetWidth(), image->GetHeight(), pixelFormat, pixels, pitch);
 		SDL_SetWindowIcon(_windowHandle, surface);
 		SDL_DestroySurface(surface);
-#else
-		const Uint32 pixelFormat = (bytesPerPixel == 4) ? SDL_PIXELFORMAT_RGBA32 : SDL_PIXELFORMAT_RGB24;
-		SDL_Surface* surface = SDL_CreateRGBSurfaceWithFormatFrom(pixels, image->GetWidth(), image->GetHeight(), bytesPerPixel * 8, pitch, pixelFormat);
-		SDL_SetWindowIcon(_windowHandle, surface);
-		SDL_FreeSurface(surface);
-#endif
 	}
 
 	void SdlGfxDevice::SetWindowPosition(int x, int y)
@@ -360,19 +253,14 @@ namespace nCine::Backends
 
 	void SdlGfxDevice::FlashWindow() const
 	{
-#if SDL_VERSION_ATLEAST(2, 0, 16) && !(defined(DEATH_TARGET_EMSCRIPTEN))
+#if !(defined(DEATH_TARGET_EMSCRIPTEN))
 		SDL_FlashWindow(_windowHandle, SDL_FLASH_UNTIL_FOCUSED);
 #endif
 	}
 
 	unsigned int SdlGfxDevice::GetWindowMonitorIndex() const
 	{
-#if defined(WITH_SDL3)
 		return (_windowHandle != nullptr ? displayIndexFromId(SDL_GetDisplayForWindow(_windowHandle)) : 0);
-#else
-		const int retrievedIndex = (_windowHandle != nullptr ? SDL_GetWindowDisplayIndex(_windowHandle) : 0);
-		return (retrievedIndex >= 0 ? static_cast<unsigned int>(retrievedIndex) : 0);
-#endif
 	}
 
 	const IGfxDevice::VideoMode& SdlGfxDevice::GetCurrentVideoMode(unsigned int monitorIndex) const
@@ -380,23 +268,16 @@ namespace nCine::Backends
 		if (monitorIndex >= _numMonitors)
 			monitorIndex = 0;
 
-#if defined(WITH_SDL3)
 		const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(displayIdFromIndex(monitorIndex));
 		if (mode != nullptr) {
 			ConvertVideoModeInfo(*mode, _currentVideoMode);
 		}
-#else
-		SDL_DisplayMode mode;
-		SDL_GetCurrentDisplayMode(monitorIndex, &mode);
-		ConvertVideoModeInfo(mode, _currentVideoMode);
-#endif
 
 		return _currentVideoMode;
 	}
 
 	bool SdlGfxDevice::SetVideoMode(unsigned int modeIndex)
 	{
-#if defined(WITH_SDL3)
 		SDL_DisplayID displayId = SDL_GetDisplayForWindow(_windowHandle);
 		unsigned int displayIndex = displayIndexFromId(displayId);
 		if (displayIndex >= _numMonitors) {
@@ -416,22 +297,10 @@ namespace nCine::Backends
 			SDL_free(modes);
 			return result;
 		}
-#else
-		std::int32_t displayIndex = SDL_GetWindowDisplayIndex(_windowHandle);
-		if (displayIndex < 0 || displayIndex >= (std::int32_t)_numMonitors) {
-			displayIndex = 0;
-		}
-
-		if ((std::int32_t)modeIndex < _monitors[displayIndex].VideoModeCount) {
-			SDL_DisplayMode mode;
-			SDL_GetDisplayMode(displayIndex, modeIndex, &mode);
-			return SDL_SetWindowDisplayMode(_windowHandle, &mode);
-		}
-#endif
 		return false;
 	}
 
-	void SdlGfxDevice::InitGraphics(bool enableWindowScaling)
+	void SdlGfxDevice::InitGraphics()
 	{
 		/*#if defined(DEATH_DEBUG) && defined(DEATH_TRACE)
 		SDL_LogSetOutputFunction([](void* userdata, int category, SDL_LogPriority priority, const char* message) {
@@ -445,29 +314,16 @@ namespace nCine::Backends
 				case SDL_LOG_PRIORITY_ERROR: level = TraceLevel::Error; break;
 				case SDL_LOG_PRIORITY_CRITICAL: level = TraceLevel::Fatal; break;
 			}
-			DEATH_TRACE(level, "SDL2!", "{}", message);
+			DEATH_TRACE(level, "SDL3!", "{}", message);
 		}, nullptr);
 		SDL_SetHint(SDL_HINT_EVENT_LOGGING, "1");
 #endif*/
 
-#if defined(SDL_HINT_APP_NAME)
 		SDL_SetHint(SDL_HINT_APP_NAME, NCINE_APP_NAME);
-#endif
 
-#if SDL_VERSION_ATLEAST(2, 24, 0) && defined(SDL_HINT_WINDOWS_DPI_SCALING)
-		// Scaling is handled automatically by SDL (since v2.24.0)
-		if (enableWindowScaling) {
-			SDL_SetHint(SDL_HINT_WINDOWS_DPI_SCALING, "1");
-		}
-#endif
-#if defined(WITH_SDL3)
-		// SDL3 return convention: functions report success as a bool (true) instead of SDL2's int 0
+		// SDL3 return convention: functions report success as a bool (true)
 		const bool ok = SDL_InitSubSystem(SDL_INIT_VIDEO);
 		FATAL_ASSERT_MSG(ok, "SDL_InitSubSystem(SDL_INIT_VIDEO) failed: {}", SDL_GetError());
-#else
-		const int err = SDL_InitSubSystem(SDL_INIT_VIDEO);
-		FATAL_ASSERT_MSG(!err, "SDL_InitSubSystem(SDL_INIT_VIDEO) failed: {}", SDL_GetError());
-#endif
 	}
 
 	void SdlGfxDevice::InitDevice(int windowPosX, int windowPosY, bool isResizable)
@@ -477,19 +333,19 @@ namespace nCine::Backends
 		// the backend presenter is then created (SDL renderer blit / DXGI swap chain / VkSwapchainKHR / CAMetalLayer)
 #if defined(WITH_RHI_D3D11)
 		LOGD("Initializing window (Direct3D 11 renderer)...");
-		Uint32 windowFlags = 0;
+		SDL_WindowFlags windowFlags = 0;
 #elif defined(WITH_RHI_METAL)
 		LOGD("Initializing window (Metal renderer)...");
-		Uint32 windowFlags = SDL_WINDOW_METAL;
+		SDL_WindowFlags windowFlags = SDL_WINDOW_METAL;
 #else
 		LOGD("Initializing window (Vulkan renderer)...");
-		Uint32 windowFlags = SDL_WINDOW_VULKAN;
+		SDL_WindowFlags windowFlags = SDL_WINDOW_VULKAN;
 #endif
 #if !defined(DEATH_TARGET_EMSCRIPTEN)
-		windowFlags |= NCINE_SDL_WINDOW_HIGHDPI;
+		windowFlags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
 #endif
 		if (_width <= 0 || _height <= 0) {
-			windowFlags |= NCINE_SDL_WINDOW_FULLSCREEN_DESKTOP;
+			windowFlags |= SDL_WINDOW_FULLSCREEN;
 			_isFullscreen = true;
 		} else if (_isFullscreen) {
 			windowFlags |= SDL_WINDOW_FULLSCREEN;
@@ -501,16 +357,11 @@ namespace nCine::Backends
 			windowPosY = SDL_WINDOWPOS_UNDEFINED;
 		}
 
-#if defined(WITH_SDL3)
 		// SDL3 dropped the x/y parameters from SDL_CreateWindow; the position is applied separately afterwards
 		_windowHandle = SDL_CreateWindow("", _width, _height, windowFlags);
 		FATAL_ASSERT_MSG(_windowHandle, "SDL_CreateWindow failed: {}", SDL_GetError());
 		SDL_SetWindowPosition(_windowHandle, windowPosX, windowPosY);
-#else
-		_windowHandle = SDL_CreateWindow("", windowPosX, windowPosY, _width, _height, windowFlags);
-		FATAL_ASSERT_MSG(_windowHandle, "SDL_CreateWindow failed: {}", SDL_GetError());
-#endif
-		SDL_SetWindowResizable(_windowHandle, NCINE_SDL_BOOL(isResizable));
+		SDL_SetWindowResizable(_windowHandle, isResizable);
 		// Resolution should be set to current screen size when it was left unspecified
 		if (_width <= 0 || _height <= 0) {
 			SDL_GetWindowSize(_windowHandle, &_width, &_height);
@@ -520,21 +371,12 @@ namespace nCine::Backends
 #if defined(WITH_RHI_D3D11)
 		{
 			// The DXGI swap chain is created for the window's native HWND
-#if defined(WITH_SDL3)
 			// SDL3 removed SDL_syswm.h; the native HWND is read from the window's property store instead
 			void* nativeWindow = SDL_GetPointerProperty(SDL_GetWindowProperties(_windowHandle),
 				SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
 			FATAL_ASSERT_MSG(nativeWindow != nullptr, "SDL_GetWindowProperties(HWND) failed: {}", SDL_GetError());
 			const bool created = RHI::Device::CreateSwapchain(nativeWindow,
 				_drawableWidth, _drawableHeight, _displayMode.HasVSync());
-#else
-			SDL_SysWMinfo wmInfo;
-			SDL_VERSION(&wmInfo.version);
-			const SDL_bool gotInfo = SDL_GetWindowWMInfo(_windowHandle, &wmInfo);
-			FATAL_ASSERT_MSG(gotInfo == SDL_TRUE, "SDL_GetWindowWMInfo failed: {}", SDL_GetError());
-			const bool created = RHI::Device::CreateSwapchain(reinterpret_cast<void*>(wmInfo.info.win.window),
-				_drawableWidth, _drawableHeight, _displayMode.HasVSync());
-#endif
 			FATAL_ASSERT_MSG(created, "Failed to create the Direct3D 11 device and swap chain");
 		}
 #elif defined(WITH_RHI_METAL)
@@ -585,12 +427,12 @@ namespace nCine::Backends
 
 		LOGD("Initializing window...");
 
-		Uint32 flags = SDL_WINDOW_OPENGL;
+		SDL_WindowFlags flags = SDL_WINDOW_OPENGL;
 #if !defined(DEATH_TARGET_EMSCRIPTEN)
-		flags |= NCINE_SDL_WINDOW_HIGHDPI;
+		flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
 #endif
 		if (_width <= 0 || _height <= 0) {
-			flags |= NCINE_SDL_WINDOW_FULLSCREEN_DESKTOP;
+			flags |= SDL_WINDOW_FULLSCREEN;
 			_isFullscreen = true;
 		} else if (_isFullscreen) {
 			flags |= SDL_WINDOW_FULLSCREEN;
@@ -604,23 +446,14 @@ namespace nCine::Backends
 		}
 
 		// Creating the window
-#if defined(WITH_SDL3)
 		// SDL3 dropped the x/y parameters from SDL_CreateWindow; the position is applied separately afterwards
 		_windowHandle = SDL_CreateWindow("", _width, _height, flags);
 		FATAL_ASSERT_MSG(_windowHandle, "SDL_CreateWindow failed: {}", SDL_GetError());
 		SDL_SetWindowPosition(_windowHandle, windowPosX, windowPosY);
-#else
-		_windowHandle = SDL_CreateWindow("", windowPosX, windowPosY, _width, _height, flags);
-		FATAL_ASSERT_MSG(_windowHandle, "SDL_CreateWindow failed: {}", SDL_GetError());
-#endif
-#if defined(WITH_SDL3)
 		SDL_GetWindowSizeInPixels(_windowHandle, &_drawableWidth, &_drawableHeight);
-#else
-		SDL_GL_GetDrawableSize(_windowHandle, &_drawableWidth, &_drawableHeight);
-#endif
 		InitDeviceViewport();
 
-		SDL_SetWindowResizable(_windowHandle, NCINE_SDL_BOOL(isResizable));
+		SDL_SetWindowResizable(_windowHandle, isResizable);
 
 		// resolution should be set to current screen size
 		if (_width <= 0 || _height <= 0) {
@@ -674,7 +507,6 @@ namespace nCine::Backends
 
 	void SdlGfxDevice::UpdateMonitors()
 	{
-#if defined(WITH_SDL3)
 		LOGD("Updating list of monitors...");
 
 		// SDL3 identifies displays by opaque SDL_DisplayID (enumerated via SDL_GetDisplays), not a 0-based index
@@ -711,42 +543,6 @@ namespace nCine::Backends
 			SDL_free(modes);
 		}
 		SDL_free(displays);
-#else
-		LOGD("Updating list of monitors...");
-
-		const int monitorCount = SDL_GetNumVideoDisplays();
-		if (monitorCount < 1) {
-			LOGD("No monitors reported, keeping the previous list of {}", _numMonitors);
-			return;
-		}
-		_numMonitors = (monitorCount < MaxMonitors) ? monitorCount : MaxMonitors;
-
-		for (unsigned int i = 0; i < _numMonitors; i++) {
-			_monitors[i].Name = SDL_GetDisplayName(i);
-			DEATH_ASSERT(_monitors[i].Name != nullptr);
-
-			SDL_Rect bounds;
-			SDL_GetDisplayBounds(i, &bounds);
-			_monitors[i].Position.X = bounds.x;
-			_monitors[i].Position.Y = bounds.y;
-
-			// SDL leaves the outputs untouched when the video driver cannot report DPI (wiiu-sdl2 has no such
-			// callback), so they start at the default for a scale of 1.0
-			float hDpi = DefaultDPI, vDpi = DefaultDPI;
-			SDL_GetDisplayDPI(i, nullptr, &hDpi, &vDpi);
-			_monitors[i].Scale.X = hDpi / DefaultDPI;
-			_monitors[i].Scale.Y = vDpi / DefaultDPI;
-
-			const int modeCount = SDL_GetNumDisplayModes(i);
-			_monitors[i].VideoModeCount = (modeCount < MaxVideoModes) ? modeCount : MaxVideoModes;
-
-			SDL_DisplayMode mode;
-			for (std::int32_t j = 0; j < _monitors[i].VideoModeCount; j++) {
-				SDL_GetDisplayMode(i, j, &mode);
-				ConvertVideoModeInfo(mode, _monitors[i].VideoModes[j]);
-			}
-		}
-#endif
 	}
 
 	void SdlGfxDevice::ConvertVideoModeInfo(const SDL_DisplayMode& sdlVideoMode, IGfxDevice::VideoMode& videoMode) const
@@ -769,7 +565,7 @@ namespace nCine::Backends
 				videoMode.GreenBits = 3;
 				videoMode.BlueBits = 2;
 				break;
-			case SDL_PIXELFORMAT_RGB444:
+			case SDL_PIXELFORMAT_XRGB4444:
 			case SDL_PIXELFORMAT_ARGB4444:
 			case SDL_PIXELFORMAT_RGBA4444:
 			case SDL_PIXELFORMAT_ABGR4444:
@@ -778,8 +574,8 @@ namespace nCine::Backends
 				videoMode.GreenBits = 4;
 				videoMode.BlueBits = 4;
 				break;
-			case SDL_PIXELFORMAT_RGB555:
-			case SDL_PIXELFORMAT_BGR555:
+			case SDL_PIXELFORMAT_XRGB1555:
+			case SDL_PIXELFORMAT_XBGR1555:
 			case SDL_PIXELFORMAT_ARGB1555:
 			case SDL_PIXELFORMAT_RGBA5551:
 			case SDL_PIXELFORMAT_ABGR1555:
@@ -796,8 +592,8 @@ namespace nCine::Backends
 				break;
 			case SDL_PIXELFORMAT_RGB24:
 			case SDL_PIXELFORMAT_BGR24:
-			case SDL_PIXELFORMAT_RGB888: // remapped to SDL_PIXELFORMAT_XRGB8888 on SDL3 (see the shims above)
-			case SDL_PIXELFORMAT_BGR888: // remapped to SDL_PIXELFORMAT_XBGR8888 on SDL3
+			case SDL_PIXELFORMAT_XRGB8888:
+			case SDL_PIXELFORMAT_XBGR8888:
 			case SDL_PIXELFORMAT_RGBX8888:
 			case SDL_PIXELFORMAT_BGRX8888:
 			case SDL_PIXELFORMAT_ARGB8888:
@@ -833,13 +629,9 @@ namespace nCine::Backends
 		if (!SdlAuxiliaryWindow::IsSupported()) {
 			return false;
 		}
-#if defined(WITH_SDL3)
 		float x = 0.0f, y = 0.0f;
 		SDL_GetGlobalMouseState(&x, &y);
 		position = Vector2i(std::int32_t(x), std::int32_t(y));
-#else
-		SDL_GetGlobalMouseState(&position.X, &position.Y);
-#endif
 		return true;
 	}
 
@@ -848,13 +640,8 @@ namespace nCine::Backends
 		if (!SdlAuxiliaryWindow::IsSupported()) {
 			return false;
 		}
-#if defined(WITH_SDL3)
 		float x = 0.0f, y = 0.0f;
 		std::uint32_t state = SDL_GetGlobalMouseState(&x, &y);
-#else
-		int x = 0, y = 0;
-		std::uint32_t state = SDL_GetGlobalMouseState(&x, &y);
-#endif
 		buttons = ((state & SDL_BUTTON_LMASK) != 0 ? 0x01 : 0) | ((state & SDL_BUTTON_RMASK) != 0 ? 0x02 : 0) | ((state & SDL_BUTTON_MMASK) != 0 ? 0x04 : 0);
 		return true;
 	}
@@ -869,7 +656,6 @@ namespace nCine::Backends
 		};
 		SDL_Rect usable;
 		bool found = false;
-#if defined(WITH_SDL3)
 		int count = 0;
 		SDL_DisplayID* displays = SDL_GetDisplays(&count);
 		std::int64_t best = INT64_MAX;
@@ -885,31 +671,13 @@ namespace nCine::Backends
 			}
 		}
 		SDL_free(displays);
-#else
-		std::int64_t best = INT64_MAX;
-		for (int i = 0; i < SDL_GetNumVideoDisplays(); i++) {
-			SDL_Rect bounds;
-			if (SDL_GetDisplayBounds(i, &bounds) == 0) {
-				std::int64_t distance = distanceTo(bounds);
-				if (distance < best && SDL_GetDisplayUsableBounds(i, &usable) == 0) {
-					best = distance;
-					area = Recti(usable.x, usable.y, usable.w, usable.h);
-					found = true;
-				}
-			}
-		}
-#endif
 		return found;
 	}
 
 	float SdlGfxDevice::GetWindowContentScale() const
 	{
-#if defined(WITH_SDL3)
 		float scale = SDL_GetWindowDisplayScale(_windowHandle);
 		return (scale > 0.0f ? scale : 1.0f);
-#else
-		return IGfxDevice::GetWindowContentScale();
-#endif
 	}
 
 	bool SdlGfxDevice::IsAuxiliaryWindow(std::uint32_t windowId)
@@ -933,5 +701,3 @@ namespace nCine::Backends
 	}
 #endif
 }
-
-#endif

@@ -1,40 +1,18 @@
 #pragma once
 
-#if defined(WITH_SDL2) || defined(WITH_SDL3) || defined(DOXYGEN_GENERATING_OUTPUT)
-
 #include "../Input/IInputManager.h"
 
 #include <Containers/SmallVector.h>
 
-#if !defined(ZIG_BUILD) && defined(__has_include)
-#if defined(WITH_SDL3) && __has_include("SDL3/SDL.h")
-#define __HAS_LOCAL_SDL3
-#elif __has_include("SDL2/SDL.h")
-#define __HAS_LOCAL_SDL
-#endif
-#endif
-#if defined(WITH_SDL3)
-#if defined(__HAS_LOCAL_SDL3)
-#include "SDL3/SDL_events.h"
-#include "SDL3/SDL_mouse.h"
-#else
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_mouse.h>
-#endif
-#elif defined(__HAS_LOCAL_SDL)
-#include "SDL2/SDL_events.h"
-#include "SDL2/SDL_mouse.h"
-#else
-#include <SDL_events.h>
-#include <SDL_mouse.h>
-#endif
 
 using namespace Death::Containers;
 
 namespace nCine::Backends
 {
 	/**
-		@brief Utility functions to convert between engine key enumerations and SDL2 ones
+		@brief Utility functions to convert between engine key enumerations and SDL3 ones
 	*/
 	class SdlKeys
 	{
@@ -46,7 +24,7 @@ namespace nCine::Backends
 	};
 
 	/**
-		@brief Information about SDL2 mouse state
+		@brief Information about SDL3 mouse state
 	*/
 	class SdlMouseState : public MouseState
 	{
@@ -62,7 +40,7 @@ namespace nCine::Backends
 	};
 
 	/**
-		@brief Information about an SDL2 scroll event
+		@brief Information about an SDL3 scroll event
 	*/
 	class SdlScrollEvent : public ScrollEvent
 	{
@@ -75,7 +53,7 @@ namespace nCine::Backends
 	};
 
 	/**
-		@brief Information about SDL2 keyboard state
+		@brief Information about SDL3 keyboard state
 	*/
 	class SdlKeyboardState : public KeyboardState
 	{
@@ -98,16 +76,12 @@ namespace nCine::Backends
 		friend class SdlInputManager;
 
 	private:
-#if defined(WITH_SDL3)
-		// SDL3: SDL_GetKeyboardState returns a const bool array (was const Uint8 in SDL2)
+		// SDL3: SDL_GetKeyboardState returns a const bool array
 		const bool* _keyState;
-#else
-		const unsigned char* _keyState;
-#endif
 	};
 
 	/**
-		@brief Information about SDL2 joystick state
+		@brief Information about SDL3 joystick state
 	*/
 	class SdlJoystickState : public JoystickState
 	{
@@ -131,9 +105,9 @@ namespace nCine::Backends
 	};
 
 	/**
-		@brief SDL2-based input manager
+		@brief SDL3-based input manager
 		
-		Parses and dispatches SDL2 input events for keyboard, mouse, touch and joysticks.
+		Parses and dispatches SDL3 input events for keyboard, mouse, touch and joysticks.
 	*/
 	class SdlInputManager : public IInputManager
 	{
@@ -146,23 +120,19 @@ namespace nCine::Backends
 		/** @brief Returns `true` if the application should quit in response to a quit request */
 		static bool ShouldQuitOnRequest();
 		/**
-		 * @brief Parses a single SDL2 event and dispatches it to the registered input handler
+		 * @brief Parses a single SDL3 event and dispatches it to the registered input handler
 		 *
-		 * @param event		SDL2 event to process
+		 * @param event		SDL3 event to process
 		 */
 		static void ParseEvent(const SDL_Event& event);
 
 		inline const MouseState& GetMouseState() const override
 		{
-#if defined(WITH_SDL3)
 			// SDL3: SDL_GetMouseState reports the cursor position as float
 			float mouseX = 0.0f, mouseY = 0.0f;
 			_mouseState._buttons = SDL_GetMouseState(&mouseX, &mouseY);
 			_mouseState.X = static_cast<int>(mouseX);
 			_mouseState.Y = static_cast<int>(mouseY);
-#else
-			_mouseState._buttons = SDL_GetMouseState(&_mouseState.X, &_mouseState.Y);
-#endif
 			return _mouseState;
 		}
 
@@ -216,5 +186,3 @@ namespace nCine::Backends
 		static int JoyInstanceIdToDeviceIndex(SDL_JoystickID instanceId);
 	};
 }
-
-#endif

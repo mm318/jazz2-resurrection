@@ -6,16 +6,8 @@
 
 #include <IO/FileSystem.h>
 
-#if (defined(WITH_SDL2) || defined(WITH_SDL3))
 #include "Backends/SdlGfxDevice.h"
 #include "Backends/SdlInputManager.h"
-#elif defined(WITH_GLFW)
-#include "Backends/GlfwGfxDevice.h"
-#include "Backends/GlfwInputManager.h"
-#elif defined(WITH_QT5)
-#include "Backends/Qt5GfxDevice.h"
-#include "Backends/Qt5InputManager.h"
-#endif
 
 // For resizing the swap chain when the window size changes (the call is uniform across the backends;
 // it is a no-op on the OpenGL and software backends, which have no backend-owned swap chain)
@@ -40,9 +32,7 @@
 using namespace Death;
 using namespace Death::Containers::Literals;
 using namespace Death::IO;
-#if defined(WITH_SDL2) || defined(WITH_SDL3) || defined(WITH_GLFW) || defined(WITH_QT5)
 using namespace nCine::Backends;
-#endif
 
 #if defined(DEATH_TARGET_WINDOWS)
 #include <shellapi.h>
@@ -170,18 +160,9 @@ namespace nCine
 
 	bool MainApplication::EnablePlayStationExtendedSupport(bool enable)
 	{
-#if defined(WITH_SDL3)
 		// SDL3 merged the per-controller HIDAPI rumble hints into SDL_HINT_JOYSTICK_ENHANCED_REPORTS
 		SDL_SetHint(SDL_HINT_JOYSTICK_ENHANCED_REPORTS, enable ? "1" : "0");
 		return true;
-#elif defined(WITH_SDL2)
-		SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS4_RUMBLE, enable ? "1" : "0");
-		// SDL_HINT_JOYSTICK_HIDAPI_PS5_RUMBLE inherits value from SDL_HINT_JOYSTICK_HIDAPI_PS4_RUMBLE
-		//SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS5_RUMBLE, enable ? "1" : "0");
-		return true;
-#else
-		return false;
-#endif
 	}
 
 	String MainApplication::GetUserName()
@@ -228,14 +209,11 @@ namespace nCine
 				if (url) window.open(url, '_blank'); }, url.data(), url.size());
 			// clang-format on
 			return true;
-#elif (defined(WITH_SDL2) || defined(WITH_SDL3))
-#if SDL_VERSION_ATLEAST(2, 0, 14)
-			return SDL_OpenURL(String::nullTerminatedView(url).data()) == 0;
-#endif
+#else
+			return SDL_OpenURL(String::nullTerminatedView(url).data());
 #endif
 		}
 
-		// TODO: Not implemented in GLFW
 		return false;
 	}
 
@@ -429,16 +407,8 @@ namespace nCine
 #define INIT_MESSAGE_SUFFIX ""
 #endif
 
-// The graphics backend the build was configured with; the no-graphics path below deliberately names none
-#if defined(WITH_GLFW)
-#define INIT_MESSAGE_BACKEND " (GLFW)"
-#elif defined(WITH_SDL3)
+// The no-graphics path below deliberately omits the SDL3 backend name.
 #define INIT_MESSAGE_BACKEND " (SDL3)"
-#elif defined(WITH_SDL2)
-#define INIT_MESSAGE_BACKEND " (SDL2)"
-#else
-#define INIT_MESSAGE_BACKEND ""
-#endif
 
 // Consoles name the hardware revision they are running on as well (see GetConsoleModelName())
 #define LOG_INIT_MESSAGE(backend) LOGI(NCINE_APP_NAME " v" NCINE_VERSION backend " initializing" INIT_MESSAGE_SUFFIX "...")
@@ -465,17 +435,8 @@ namespace nCine
 			const IGfxDevice::WindowMode windowMode(_appCfg.Resolution.X, _appCfg.Resolution.Y, _appCfg.WindowPosition.X,
 				_appCfg.WindowPosition.Y, _appCfg.Fullscreen, _appCfg.Resizable, _appCfg.WindowScaling);
 
-#if (defined(WITH_SDL2) || defined(WITH_SDL3))
 			_gfxDevice = std::make_unique<SdlGfxDevice>(windowMode, contextInfo, displayMode);
 			_inputManager = std::make_unique<SdlInputManager>();
-#elif defined(WITH_GLFW)
-			_gfxDevice = std::make_unique<GlfwGfxDevice>(windowMode, contextInfo, displayMode);
-			_inputManager = std::make_unique<GlfwInputManager>();
-#elif defined(WITH_QT5)
-			FATAL_ASSERT_MSG(_qt5Widget, "The Qt5 widget has not been assigned");
-			_gfxDevice = std::make_unique<Qt5GfxDevice>(windowMode, contextInfo, displayMode, *_qt5Widget);
-			_inputManager = std::make_unique<Qt5InputManager>(*_qt5Widget);
-#endif
 			_gfxDevice->SetWindowTitle(_appCfg.WindowTitle.data());
 			if (!_appCfg.WindowIconFilename.empty()) {
 				String windowIconFilePath = fs::CombinePath(GetDataPath(), _appCfg.WindowIconFilename);
@@ -493,20 +454,13 @@ namespace nCine
 #if defined(NCINE_PROFILING)
 		_timings[(std::int32_t)Timings::PreInit] = _profileStartTime.GetSecondsSince();
 #endif
-#if !defined(WITH_QT5)
-		// Common initialization on Qt5 is performed later, when OpenGL can be used
 		InitCommon();
-#endif
 	}
 
 	void MainApplication::ProcessStep()
 	{
 		if (_appCfg.WithGraphics) {
-#if defined(WITH_GLFW) || (defined(WITH_SDL2) || defined(WITH_SDL3))
 			ProcessEvents();
-#elif defined(WITH_QT5GAMEPAD)
-			static_cast<Qt5InputManager&>(*_inputManager).UpdateJoystickStates();
-#endif
 		}
 
 		const bool suspended = ShouldSuspend();
@@ -524,7 +478,6 @@ namespace nCine
 		}
 	}
 
-#if defined(WITH_SDL3)
 	void MainApplication::ProcessEvents()
 	{
 		ZoneScoped;
@@ -542,8 +495,7 @@ namespace nCine
 #endif
 
 		while (SDL_PollEvent(&event)) {
-			// SDL3 flattened the SDL2 SDL_WINDOWEVENT/SDL_DISPLAYEVENT umbrellas into one event type per action,
-			// so the sub-events are dispatched directly off event.type here instead of event.window.event
+			// Window and display actions have individual event types.
 			switch (event.type) {
 				case SDL_EVENT_QUIT:
 					if (SdlInputManager::ShouldQuitOnRequest()) {
@@ -573,7 +525,7 @@ namespace nCine
 						_gfxDevice->_height = logicalHeight;
 						static_cast<SdlGfxDevice*>(_gfxDevice.get())->SyncFullscreenState();
 						// Query the pixel size the way the active backend measures it, then resize the backend
-						// swap chain to match (no-op on OpenGL / software); see the SDL2 branch for the rationale
+						// swap chain to match (no-op on OpenGL / software).
 						SdlGfxDevice::QueryDrawableSize(windowHandle, logicalWidth, logicalHeight,
 							_gfxDevice->_drawableWidth, _gfxDevice->_drawableHeight);
 						RHI::Device::ResizeSwapchain(_gfxDevice->_drawableWidth, _gfxDevice->_drawableHeight);
@@ -610,133 +562,6 @@ namespace nCine
 			}
 		}
 	}
-#elif defined(WITH_SDL2)
-	void MainApplication::ProcessEvents()
-	{
-		ZoneScoped;
-
-		SDL_Event event;
-#if !defined(DEATH_TARGET_EMSCRIPTEN)
-		if (ShouldSuspend()) {
-			SDL_WaitEvent(&event);
-			SDL_PushEvent(&event);
-			// Don't lose any events when resuming
-			while (SDL_PollEvent(&event)) {
-				SDL_PushEvent(&event);
-			}
-		}
-#endif
-
-		while (SDL_PollEvent(&event)) {
-			switch (event.type) {
-				case SDL_QUIT:
-					if (SdlInputManager::ShouldQuitOnRequest()) {
-						_shouldQuit = true;
-					}
-					break;
-				case SDL_APP_TERMINATING:
-					// iOS (and Android through SDL): the system is about to end the process, nothing follows this
-					_shouldQuit = true;
-					break;
-				case SDL_APP_LOWMEMORY:
-					LOGW("The system is running low on memory");
-					break;
-				case SDL_DISPLAYEVENT:
-					_gfxDevice->UpdateMonitors();
-					break;
-				case SDL_WINDOWEVENT: {
-					if (SdlGfxDevice::IsAuxiliaryWindow(event.window.windowID)) {
-						// The focus going over between the windows of the application isn't a loss of it
-						if (event.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) {
-							SetFocus(true);
-						} else if (event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
-							SDL_Window* focused = SDL_GetKeyboardFocus();
-							SetFocus(focused != nullptr && SdlGfxDevice::IsOwnWindow(SDL_GetWindowID(focused)));
-						}
-					} else if (SdlGfxDevice::IsMainWindow(event.window.windowID)) {
-						switch (event.window.event) {
-							case SDL_WINDOWEVENT_FOCUS_GAINED:
-								SetFocus(true);
-								break;
-							case SDL_WINDOWEVENT_FOCUS_LOST: {
-								SDL_Window* focused = SDL_GetKeyboardFocus();
-								SetFocus(focused != nullptr && SdlGfxDevice::IsOwnWindow(SDL_GetWindowID(focused)));
-								break;
-							}
-							case SDL_WINDOWEVENT_CLOSE:
-								// SDL only turns a close into SDL_QUIT when the closed window is the LAST one, which
-								// stops being true as soon as another window exists (ImGui opens one per panel
-								// dragged out of the main window), so the main window's close button is honored here
-								if (SdlInputManager::ShouldQuitOnRequest()) {
-									_shouldQuit = true;
-								}
-								break;
-							case SDL_WINDOWEVENT_RESTORED:
-							case SDL_WINDOWEVENT_EXPOSED:
-							case SDL_WINDOWEVENT_SIZE_CHANGED: {
-								SDL_Window* windowHandle = SDL_GetWindowFromID(event.window.windowID);
-								if (event.window.event != SDL_WINDOWEVENT_SIZE_CHANGED) {
-									// A window started minimized is only exposed, so the size is checked here as well
-									SDL_GetWindowSize(windowHandle, &event.window.data1, &event.window.data2);
-									std::int32_t drawableWidth = 0, drawableHeight = 0;
-									SdlGfxDevice::QueryDrawableSize(windowHandle, event.window.data1, event.window.data2, drawableWidth, drawableHeight);
-									if (drawableWidth <= 0 || drawableHeight <= 0 ||
-										(drawableWidth == _gfxDevice->_drawableWidth && drawableHeight == _gfxDevice->_drawableHeight)) {
-										break;
-									}
-								}
-								_gfxDevice->_width = event.window.data1;
-								_gfxDevice->_height = event.window.data2;
-								static_cast<SdlGfxDevice*>(_gfxDevice.get())->SyncFullscreenState();
-								// Query the pixel size the way the active backend measures it, then resize the
-								// backend swap chain to match (no-op on OpenGL / software). The explicit resize
-								// is deterministic on Vulkan: some drivers never report OUT_OF_DATE for a
-								// window/swap-chain size mismatch, so relying on the present path alone would
-								// leave the swap chain stuck at the old size; ResizeSwapchain re-queries the
-								// surface caps for the authoritative extent (this value is the hint/fallback).
-								SdlGfxDevice::QueryDrawableSize(windowHandle, event.window.data1, event.window.data2,
-									_gfxDevice->_drawableWidth, _gfxDevice->_drawableHeight);
-								RHI::Device::ResizeSwapchain(_gfxDevice->_drawableWidth, _gfxDevice->_drawableHeight);
-								ResizeScreenViewport(_gfxDevice->_drawableWidth, _gfxDevice->_drawableHeight);
-								break;
-							}
-						}
-					}
-					// Unlike every other event type, these were not reaching the input manager at all - and ImGui
-					// drives its platform windows off them (closing, moving, focusing, entering one), so a window
-					// it owns could not even be closed. Nothing in the engine's own input handling reads them.
-					if (_appCfg.WithGraphics) {
-						SdlInputManager::ParseEvent(event);
-					}
-					break;
-				}
-				default:
-					if (_appCfg.WithGraphics) {
-						SdlInputManager::ParseEvent(event);
-					}
-					break;
-			}
-		}
-	}
-#elif defined(WITH_GLFW)
-	void MainApplication::ProcessEvents()
-	{
-		// GLFW does not seem to correctly handle Emscripten focus and blur events
-#if !defined(DEATH_TARGET_EMSCRIPTEN)
-		SetFocus(GlfwInputManager::HasFocus());
-#endif
-
-		if (ShouldSuspend()) {
-			glfwWaitEvents();
-		} else {
-			glfwPollEvents();
-		}
-
-		if (_appCfg.WithGraphics) {
-			GlfwInputManager::UpdateJoystickStates();
-		}
-	}
-#endif
 
 #if defined(DEATH_TARGET_EMSCRIPTEN)
 	void MainApplication::EmscriptenStep()

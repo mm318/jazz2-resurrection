@@ -1,176 +1,14 @@
-// Based on "imgui/backends/imgui_impl_sdl.cpp" (SDL3 support added on top of the original SDL2 backend)
-#if defined(WITH_IMGUI) && (defined(WITH_SDL2) || defined(WITH_SDL3))
+// Based on "imgui/backends/imgui_impl_sdl.cpp".
+#if defined(WITH_IMGUI)
 
 #include "ImGuiSdlInput.h"
 #include "SdlGfxDevice.h"
 #include "../Input/ImGuiJoyMappedInput.h"
 
-#if defined(WITH_SDL2)
-// SDL3 removed SDL_syswm.h; native handles are read from the window property store instead (see below)
-#if defined(__HAS_LOCAL_SDL)
-#include "SDL2/SDL_syswm.h"
-#else
-#include <SDL_syswm.h>
-#endif
-#endif
-
-#if defined(WITH_SDL3)
-// SDL2 -> SDL3 renamed the game-controller/gamepad API, the system-cursor and event-type enums, the keymod
-// flags and a couple of letter/punctuation keycodes, mostly keeping signatures identical. These shims keep the
-// shared body below readable; only genuinely divergent spots (removed APIs, float coordinates, flattened window
-// events, changed return conventions) are handled with explicit #if forks. Most of these names are also mapped
-// in <SDL3/SDL_oldnames.h> (as sentinels when old names are disabled), so #undef them first to avoid
-// redefinition warnings.
-#undef SDL_GameControllerGetButton
-#undef SDL_GameControllerGetAxis
-#undef SDL_GameControllerClose
-#undef SDL_GameControllerOpen
-#undef SDL_IsGameController
-#undef SDL_GameControllerButton
-#undef SDL_GameControllerAxis
-#undef SDL_CONTROLLER_BUTTON_START
-#undef SDL_CONTROLLER_BUTTON_BACK
-#undef SDL_CONTROLLER_BUTTON_X
-#undef SDL_CONTROLLER_BUTTON_B
-#undef SDL_CONTROLLER_BUTTON_Y
-#undef SDL_CONTROLLER_BUTTON_A
-#undef SDL_CONTROLLER_BUTTON_DPAD_LEFT
-#undef SDL_CONTROLLER_BUTTON_DPAD_RIGHT
-#undef SDL_CONTROLLER_BUTTON_DPAD_UP
-#undef SDL_CONTROLLER_BUTTON_DPAD_DOWN
-#undef SDL_CONTROLLER_BUTTON_LEFTSHOULDER
-#undef SDL_CONTROLLER_BUTTON_RIGHTSHOULDER
-#undef SDL_CONTROLLER_BUTTON_LEFTSTICK
-#undef SDL_CONTROLLER_BUTTON_RIGHTSTICK
-#undef SDL_CONTROLLER_AXIS_TRIGGERLEFT
-#undef SDL_CONTROLLER_AXIS_TRIGGERRIGHT
-#undef SDL_CONTROLLER_AXIS_LEFTX
-#undef SDL_CONTROLLER_AXIS_LEFTY
-#undef SDL_CONTROLLER_AXIS_RIGHTX
-#undef SDL_CONTROLLER_AXIS_RIGHTY
-#undef SDL_CONTROLLERDEVICEADDED
-#undef SDL_CONTROLLERDEVICEREMOVED
-#undef SDL_SYSTEM_CURSOR_ARROW
-#undef SDL_SYSTEM_CURSOR_IBEAM
-#undef SDL_SYSTEM_CURSOR_SIZEALL
-#undef SDL_SYSTEM_CURSOR_SIZENS
-#undef SDL_SYSTEM_CURSOR_SIZEWE
-#undef SDL_SYSTEM_CURSOR_SIZENESW
-#undef SDL_SYSTEM_CURSOR_SIZENWSE
-#undef SDL_SYSTEM_CURSOR_HAND
-#undef SDL_SYSTEM_CURSOR_NO
-#undef SDL_MOUSEMOTION
-#undef SDL_MOUSEWHEEL
-#undef SDL_MOUSEBUTTONDOWN
-#undef SDL_MOUSEBUTTONUP
-#undef SDL_TEXTINPUT
-#undef SDL_KEYDOWN
-#undef SDL_KEYUP
-#undef SDL_FreeCursor
-#undef SDL_GL_DeleteContext
-#undef KMOD_CTRL
-#undef KMOD_SHIFT
-#undef KMOD_ALT
-#undef KMOD_GUI
-#define SDL_GameControllerGetButton SDL_GetGamepadButton
-#define SDL_GameControllerGetAxis SDL_GetGamepadAxis
-#define SDL_GameControllerClose SDL_CloseGamepad
-#define SDL_GameControllerOpen SDL_OpenGamepad
-#define SDL_IsGameController SDL_IsGamepad
-#define SDL_GameControllerButton SDL_GamepadButton
-#define SDL_GameControllerAxis SDL_GamepadAxis
-#define SDL_CONTROLLER_BUTTON_START SDL_GAMEPAD_BUTTON_START
-#define SDL_CONTROLLER_BUTTON_BACK SDL_GAMEPAD_BUTTON_BACK
-#define SDL_CONTROLLER_BUTTON_X SDL_GAMEPAD_BUTTON_WEST
-#define SDL_CONTROLLER_BUTTON_B SDL_GAMEPAD_BUTTON_EAST
-#define SDL_CONTROLLER_BUTTON_Y SDL_GAMEPAD_BUTTON_NORTH
-#define SDL_CONTROLLER_BUTTON_A SDL_GAMEPAD_BUTTON_SOUTH
-#define SDL_CONTROLLER_BUTTON_DPAD_LEFT SDL_GAMEPAD_BUTTON_DPAD_LEFT
-#define SDL_CONTROLLER_BUTTON_DPAD_RIGHT SDL_GAMEPAD_BUTTON_DPAD_RIGHT
-#define SDL_CONTROLLER_BUTTON_DPAD_UP SDL_GAMEPAD_BUTTON_DPAD_UP
-#define SDL_CONTROLLER_BUTTON_DPAD_DOWN SDL_GAMEPAD_BUTTON_DPAD_DOWN
-#define SDL_CONTROLLER_BUTTON_LEFTSHOULDER SDL_GAMEPAD_BUTTON_LEFT_SHOULDER
-#define SDL_CONTROLLER_BUTTON_RIGHTSHOULDER SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER
-#define SDL_CONTROLLER_BUTTON_LEFTSTICK SDL_GAMEPAD_BUTTON_LEFT_STICK
-#define SDL_CONTROLLER_BUTTON_RIGHTSTICK SDL_GAMEPAD_BUTTON_RIGHT_STICK
-#define SDL_CONTROLLER_AXIS_TRIGGERLEFT SDL_GAMEPAD_AXIS_LEFT_TRIGGER
-#define SDL_CONTROLLER_AXIS_TRIGGERRIGHT SDL_GAMEPAD_AXIS_RIGHT_TRIGGER
-#define SDL_CONTROLLER_AXIS_LEFTX SDL_GAMEPAD_AXIS_LEFTX
-#define SDL_CONTROLLER_AXIS_LEFTY SDL_GAMEPAD_AXIS_LEFTY
-#define SDL_CONTROLLER_AXIS_RIGHTX SDL_GAMEPAD_AXIS_RIGHTX
-#define SDL_CONTROLLER_AXIS_RIGHTY SDL_GAMEPAD_AXIS_RIGHTY
-#define SDL_CONTROLLERDEVICEADDED SDL_EVENT_GAMEPAD_ADDED
-#define SDL_CONTROLLERDEVICEREMOVED SDL_EVENT_GAMEPAD_REMOVED
-#define SDL_SYSTEM_CURSOR_ARROW SDL_SYSTEM_CURSOR_DEFAULT
-#define SDL_SYSTEM_CURSOR_IBEAM SDL_SYSTEM_CURSOR_TEXT
-#define SDL_SYSTEM_CURSOR_SIZEALL SDL_SYSTEM_CURSOR_MOVE
-#define SDL_SYSTEM_CURSOR_SIZENS SDL_SYSTEM_CURSOR_NS_RESIZE
-#define SDL_SYSTEM_CURSOR_SIZEWE SDL_SYSTEM_CURSOR_EW_RESIZE
-#define SDL_SYSTEM_CURSOR_SIZENESW SDL_SYSTEM_CURSOR_NESW_RESIZE
-#define SDL_SYSTEM_CURSOR_SIZENWSE SDL_SYSTEM_CURSOR_NWSE_RESIZE
-#define SDL_SYSTEM_CURSOR_HAND SDL_SYSTEM_CURSOR_POINTER
-#define SDL_SYSTEM_CURSOR_NO SDL_SYSTEM_CURSOR_NOT_ALLOWED
-#define SDL_MOUSEMOTION SDL_EVENT_MOUSE_MOTION
-#define SDL_MOUSEWHEEL SDL_EVENT_MOUSE_WHEEL
-#define SDL_MOUSEBUTTONDOWN SDL_EVENT_MOUSE_BUTTON_DOWN
-#define SDL_MOUSEBUTTONUP SDL_EVENT_MOUSE_BUTTON_UP
-#define SDL_TEXTINPUT SDL_EVENT_TEXT_INPUT
-#define SDL_KEYDOWN SDL_EVENT_KEY_DOWN
-#define SDL_KEYUP SDL_EVENT_KEY_UP
-#define SDL_FreeCursor SDL_DestroyCursor
-#define SDL_GL_DeleteContext SDL_GL_DestroyContext
-#define KMOD_CTRL SDL_KMOD_CTRL
-#define KMOD_SHIFT SDL_KMOD_SHIFT
-#define KMOD_ALT SDL_KMOD_ALT
-#define KMOD_GUI SDL_KMOD_GUI
-#define SDLK_a SDLK_A
-#define SDLK_b SDLK_B
-#define SDLK_c SDLK_C
-#define SDLK_d SDLK_D
-#define SDLK_e SDLK_E
-#define SDLK_f SDLK_F
-#define SDLK_g SDLK_G
-#define SDLK_h SDLK_H
-#define SDLK_i SDLK_I
-#define SDLK_j SDLK_J
-#define SDLK_k SDLK_K
-#define SDLK_l SDLK_L
-#define SDLK_m SDLK_M
-#define SDLK_n SDLK_N
-#define SDLK_o SDLK_O
-#define SDLK_p SDLK_P
-#define SDLK_q SDLK_Q
-#define SDLK_r SDLK_R
-#define SDLK_s SDLK_S
-#define SDLK_t SDLK_T
-#define SDLK_u SDLK_U
-#define SDLK_v SDLK_V
-#define SDLK_w SDLK_W
-#define SDLK_x SDLK_X
-#define SDLK_y SDLK_Y
-#define SDLK_z SDLK_Z
-#define SDLK_QUOTE SDLK_APOSTROPHE
-#define SDLK_BACKQUOTE SDLK_GRAVE
-#endif
-
-#if SDL_VERSION_ATLEAST(2, 0, 4) && !(defined(DEATH_TARGET_EMSCRIPTEN))
+#if !(defined(DEATH_TARGET_EMSCRIPTEN))
 #define SDL_HAS_CAPTURE_AND_GLOBAL_MOUSE 1
 #else
 #define SDL_HAS_CAPTURE_AND_GLOBAL_MOUSE 0
-#endif
-#define SDL_HAS_PER_MONITOR_DPI SDL_VERSION_ATLEAST(2, 0, 4)
-#define SDL_HAS_ALWAYS_ON_TOP SDL_VERSION_ATLEAST(2, 0, 5)
-#define SDL_HAS_USABLE_DISPLAY_BOUNDS SDL_VERSION_ATLEAST(2, 0, 5)
-#define SDL_HAS_VULKAN SDL_VERSION_ATLEAST(2, 0, 6)
-#define SDL_HAS_WINDOW_ALPHA SDL_VERSION_ATLEAST(2, 0, 5)
-#define SDL_HAS_DISPLAY_EVENT SDL_VERSION_ATLEAST(2, 0, 9)
-#define SDL_HAS_SHOW_WINDOW_ACTIVATION_HINT SDL_VERSION_ATLEAST(2, 0, 18)
-
-#if SDL_HAS_VULKAN && defined(WITH_SDL2)
-extern "C"
-{
-	extern DECLSPEC void SDLCALL SDL_Vulkan_GetDrawableSize(SDL_Window* window, int* w, int* h);
-}
 #endif
 
 #if defined(IMGUI_HAS_VIEWPORT) && defined(DEATH_TARGET_WINDOWS)
@@ -216,7 +54,6 @@ namespace nCine::Backends
 			SDL_SetClipboardText(text);
 		}
 
-		// Note: native IME will only display if user calls SDL_SetHint(SDL_HINT_IME_SHOW_UI, "1") _before_ SDL_CreateWindow().
 		void setPlatformImeData(ImGuiContext* ctx, ImGuiViewport* viewport, ImGuiPlatformImeData* data)
 		{
 			if (data->WantVisible) {
@@ -225,15 +62,11 @@ namespace nCine::Backends
 				r.y = static_cast<int>(data->InputPos.y);
 				r.w = 1;
 				r.h = static_cast<int>(data->InputLineHeight);
-#if defined(WITH_SDL3)
 				// SDL3: SDL_SetTextInputRect -> SDL_SetTextInputArea (per-window, plus a cursor offset)
 				SDL_Window* imeWindow = SDL_GetKeyboardFocus();
 				if (imeWindow != nullptr) {
 					SDL_SetTextInputArea(imeWindow, &r, 0);
 				}
-#else
-				SDL_SetTextInputRect(&r);
-#endif
 			}
 		}
 
@@ -270,7 +103,7 @@ namespace nCine::Backends
 					return ImGuiKey_Enter;
 				case SDLK_ESCAPE:
 					return ImGuiKey_Escape;
-				case SDLK_QUOTE:
+				case SDLK_APOSTROPHE:
 					return ImGuiKey_Apostrophe;
 				case SDLK_COMMA:
 					return ImGuiKey_Comma;
@@ -290,7 +123,7 @@ namespace nCine::Backends
 					return ImGuiKey_Backslash;
 				case SDLK_RIGHTBRACKET:
 					return ImGuiKey_RightBracket;
-				case SDLK_BACKQUOTE:
+				case SDLK_GRAVE:
 					return ImGuiKey_GraveAccent;
 				case SDLK_CAPSLOCK:
 					return ImGuiKey_CapsLock;
@@ -374,57 +207,57 @@ namespace nCine::Backends
 					return ImGuiKey_8;
 				case SDLK_9:
 					return ImGuiKey_9;
-				case SDLK_a:
+				case SDLK_A:
 					return ImGuiKey_A;
-				case SDLK_b:
+				case SDLK_B:
 					return ImGuiKey_B;
-				case SDLK_c:
+				case SDLK_C:
 					return ImGuiKey_C;
-				case SDLK_d:
+				case SDLK_D:
 					return ImGuiKey_D;
-				case SDLK_e:
+				case SDLK_E:
 					return ImGuiKey_E;
-				case SDLK_f:
+				case SDLK_F:
 					return ImGuiKey_F;
-				case SDLK_g:
+				case SDLK_G:
 					return ImGuiKey_G;
-				case SDLK_h:
+				case SDLK_H:
 					return ImGuiKey_H;
-				case SDLK_i:
+				case SDLK_I:
 					return ImGuiKey_I;
-				case SDLK_j:
+				case SDLK_J:
 					return ImGuiKey_J;
-				case SDLK_k:
+				case SDLK_K:
 					return ImGuiKey_K;
-				case SDLK_l:
+				case SDLK_L:
 					return ImGuiKey_L;
-				case SDLK_m:
+				case SDLK_M:
 					return ImGuiKey_M;
-				case SDLK_n:
+				case SDLK_N:
 					return ImGuiKey_N;
-				case SDLK_o:
+				case SDLK_O:
 					return ImGuiKey_O;
-				case SDLK_p:
+				case SDLK_P:
 					return ImGuiKey_P;
-				case SDLK_q:
+				case SDLK_Q:
 					return ImGuiKey_Q;
-				case SDLK_r:
+				case SDLK_R:
 					return ImGuiKey_R;
-				case SDLK_s:
+				case SDLK_S:
 					return ImGuiKey_S;
-				case SDLK_t:
+				case SDLK_T:
 					return ImGuiKey_T;
-				case SDLK_u:
+				case SDLK_U:
 					return ImGuiKey_U;
-				case SDLK_v:
+				case SDLK_V:
 					return ImGuiKey_V;
-				case SDLK_w:
+				case SDLK_W:
 					return ImGuiKey_W;
-				case SDLK_x:
+				case SDLK_X:
 					return ImGuiKey_X;
-				case SDLK_y:
+				case SDLK_Y:
 					return ImGuiKey_Y;
-				case SDLK_z:
+				case SDLK_Z:
 					return ImGuiKey_Z;
 				case SDLK_F1:
 					return ImGuiKey_F1;
@@ -457,17 +290,17 @@ namespace nCine::Backends
 		void updateKeyModifiers(SDL_Keymod sdlKeyMods)
 		{
 			ImGuiIO& io = ImGui::GetIO();
-			io.AddKeyEvent(ImGuiMod_Ctrl, (sdlKeyMods & KMOD_CTRL) != 0);
-			io.AddKeyEvent(ImGuiMod_Shift, (sdlKeyMods & KMOD_SHIFT) != 0);
-			io.AddKeyEvent(ImGuiMod_Alt, (sdlKeyMods & KMOD_ALT) != 0);
-			io.AddKeyEvent(ImGuiMod_Super, (sdlKeyMods & KMOD_GUI) != 0);
+			io.AddKeyEvent(ImGuiMod_Ctrl, (sdlKeyMods & SDL_KMOD_CTRL) != 0);
+			io.AddKeyEvent(ImGuiMod_Shift, (sdlKeyMods & SDL_KMOD_SHIFT) != 0);
+			io.AddKeyEvent(ImGuiMod_Alt, (sdlKeyMods & SDL_KMOD_ALT) != 0);
+			io.AddKeyEvent(ImGuiMod_Super, (sdlKeyMods & SDL_KMOD_GUI) != 0);
 		}
 
-		void updateGamepadButton(ImVector<SDL_GameController*>& gamepads, ImGuiIO& io, ImGuiKey key, SDL_GameControllerButton buttonNo)
+		void updateGamepadButton(ImVector<SDL_Gamepad*>& gamepads, ImGuiIO& io, ImGuiKey key, SDL_GamepadButton buttonNo)
 		{
 			bool mergedValue = false;
-			for (SDL_GameController* gamepad : gamepads)
-				mergedValue |= SDL_GameControllerGetButton(gamepad, buttonNo) != 0;
+			for (SDL_Gamepad* gamepad : gamepads)
+				mergedValue |= SDL_GetGamepadButton(gamepad, buttonNo) != 0;
 			io.AddKeyEvent(key, mergedValue);
 		}
 
@@ -476,11 +309,11 @@ namespace nCine::Backends
 			return (v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v));
 		}
 
-		void updateGamepadAnalog(ImVector<SDL_GameController*>& gamepads, ImGuiIO& io, ImGuiKey key, SDL_GameControllerAxis axisNo, float v0, float v1)
+		void updateGamepadAnalog(ImVector<SDL_Gamepad*>& gamepads, ImGuiIO& io, ImGuiKey key, SDL_GamepadAxis axisNo, float v0, float v1)
 		{
 			float mergedValue = 0.0f;
-			for (SDL_GameController* gamepad : gamepads) {
-				const float vn = saturate(static_cast<float>(SDL_GameControllerGetAxis(gamepad, axisNo) - v0) / static_cast<float>(v1 - v0));
+			for (SDL_Gamepad* gamepad : gamepads) {
+				const float vn = saturate(static_cast<float>(SDL_GetGamepadAxis(gamepad, axisNo) - v0) / static_cast<float>(v1 - v0));
 				if (mergedValue < vn) {
 					mergedValue = vn;
 				}
@@ -501,7 +334,7 @@ namespace nCine::Backends
 	unsigned int ImGuiSdlInput::_mouseLastLeaveFrame = 0;
 	bool ImGuiSdlInput::_mouseCanUseGlobalState = false;
 
-	ImVector<SDL_GameController*> ImGuiSdlInput::_gamepads;
+	ImVector<SDL_Gamepad*> ImGuiSdlInput::_gamepads;
 	ImGuiSdlInput::GamepadMode ImGuiSdlInput::_gamepadMode = ImGuiSdlInput::GamepadMode::AutoFirst;
 	bool ImGuiSdlInput::_wantUpdateGamepadsList = false;
 
@@ -528,11 +361,7 @@ namespace nCine::Backends
 #endif
 
 		// Setup backend capabilities flags
-#if defined(WITH_SDL3)
 		io.BackendPlatformName = "nCine_SDL3";
-#else
-		io.BackendPlatformName = "nCine_SDL2";
-#endif
 		io.BackendFlags |= ImGuiBackendFlags_HasMouseCursors; // We can honor GetMouseCursor() values (optional)
 		io.BackendFlags |= ImGuiBackendFlags_HasSetMousePos; // We can honor io.WantSetMousePos requests (optional, rarely used)
 
@@ -553,53 +382,34 @@ namespace nCine::Backends
 		_wantUpdateGamepadsList = true;
 
 		// Load mouse cursors
-		_mouseCursors[ImGuiMouseCursor_Arrow] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_ARROW);
-		_mouseCursors[ImGuiMouseCursor_TextInput] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_IBEAM);
-		_mouseCursors[ImGuiMouseCursor_ResizeAll] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_SIZEALL);
-		_mouseCursors[ImGuiMouseCursor_ResizeNS] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_SIZENS);
-		_mouseCursors[ImGuiMouseCursor_ResizeEW] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_SIZEWE);
-		_mouseCursors[ImGuiMouseCursor_ResizeNESW] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_SIZENESW);
-		_mouseCursors[ImGuiMouseCursor_ResizeNWSE] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_SIZENWSE);
-		_mouseCursors[ImGuiMouseCursor_Hand] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_HAND);
-		_mouseCursors[ImGuiMouseCursor_NotAllowed] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_NO);
+		_mouseCursors[ImGuiMouseCursor_Arrow] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_DEFAULT);
+		_mouseCursors[ImGuiMouseCursor_TextInput] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_TEXT);
+		_mouseCursors[ImGuiMouseCursor_ResizeAll] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_MOVE);
+		_mouseCursors[ImGuiMouseCursor_ResizeNS] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_NS_RESIZE);
+		_mouseCursors[ImGuiMouseCursor_ResizeEW] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_EW_RESIZE);
+		_mouseCursors[ImGuiMouseCursor_ResizeNESW] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_NESW_RESIZE);
+		_mouseCursors[ImGuiMouseCursor_ResizeNWSE] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_NWSE_RESIZE);
+		_mouseCursors[ImGuiMouseCursor_Hand] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_POINTER);
+		_mouseCursors[ImGuiMouseCursor_NotAllowed] = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_NOT_ALLOWED);
 
 		// Set platform dependent data in viewport
 		// Our mouse update function expect PlatformHandle to be filled for the main viewport
 		ImGuiViewport* mainViewport = ImGui::GetMainViewport();
 		mainViewport->PlatformHandleRaw = nullptr;
-#if defined(WITH_SDL3)
 		// SDL3 removed SDL_syswm.h; native window handles are read from the window property store
 #if defined(DEATH_TARGET_WINDOWS)
 		mainViewport->PlatformHandleRaw = SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
 #elif defined(DEATH_TARGET_APPLE)
 		mainViewport->PlatformHandleRaw = SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr);
 #endif
-#else
-		SDL_SysWMinfo info;
-		SDL_VERSION(&info.version);
-		if (SDL_GetWindowWMInfo(window, &info)) {
-#if defined(SDL_VIDEO_DRIVER_WINDOWS)
-			mainViewport->PlatformHandleRaw = (void*)info.info.win.window;
-#elif defined(DEATH_TARGET_APPLE) && defined(SDL_VIDEO_DRIVER_COCOA)
-			mainViewport->PlatformHandleRaw = (void*)info.info.cocoa.window;
-#endif
-		}
-#endif
 
 		// From 2.0.5: Set SDL hint to receive mouse click events on window focus, otherwise SDL doesn't emit the event.
 		// Without this, when clicking to gain focus, our widgets wouldn't activate even though they showed as hovered.
 		// (This is unfortunately a global SDL setting, so enabling it might have a side-effect on your application.
 		// It is unlikely to make a difference, but if your app absolutely needs to ignore the initial on-focus click:
-		// you can ignore SDL_MOUSEBUTTONDOWN events coming right after a SDL_WINDOWEVENT_FOCUS_GAINED)
+		// you can ignore SDL_EVENT_MOUSE_BUTTON_DOWN events coming right after a SDL_WINDOWEVENT_FOCUS_GAINED)
 #if defined(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH)
 		SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
-#endif
-
-		// From 2.0.18: Enable native IME.
-		// IMPORTANT: This is used at the time of SDL_CreateWindow() so this will only affects secondary windows, if any.
-		// For the main window to be affected, your application needs to call this manually before calling SDL_CreateWindow().
-#if defined(SDL_HINT_IME_SHOW_UI)
-		SDL_SetHint(SDL_HINT_IME_SHOW_UI, "1");
 #endif
 
 		// From 2.0.22: Disable auto-capture, this is preventing drag and drop across multiple windows (see #5710)
@@ -626,12 +436,8 @@ namespace nCine::Backends
 			pio.Platform_SetWindowTitle = OnSetWindowTitle;
 			pio.Platform_RenderWindow = OnRenderWindow;
 			pio.Platform_SwapBuffers = OnSwapBuffers;
-#if SDL_HAS_WINDOW_ALPHA
 			pio.Platform_SetWindowAlpha = OnSetWindowAlpha;
-#endif
-#if SDL_HAS_VULKAN
 			//pio.Platform_CreateVkSurface = onCreateVkSurface;
-#endif
 
 			// Register main window handle (which is owned by the main application, not by us)
 			// This is mostly for simplicity and consistency, so that our code (e.g., mouse handling etc.) can use same logic for main and secondary viewports.
@@ -668,7 +474,7 @@ namespace nCine::Backends
 
 		// Destroy SDL mouse cursors
 		for (ImGuiMouseCursor i = 0; i < ImGuiMouseCursor_COUNT; i++)
-			SDL_FreeCursor(_mouseCursors[i]);
+			SDL_DestroyCursor(_mouseCursors[i]);
 		CloseGamepads();
 
 		ImGuiIO& io = ImGui::GetIO();
@@ -748,7 +554,7 @@ namespace nCine::Backends
 
 		ImGuiIO& io = ImGui::GetIO();
 		switch (event->type) {
-			case SDL_MOUSEMOTION: {
+			case SDL_EVENT_MOUSE_MOTION: {
 				if (getViewportForWindowID(event->motion.windowID) == nullptr)
 					return false;
 				ImVec2 mousePos(static_cast<float>(event->motion.x), static_cast<float>(event->motion.y));
@@ -764,20 +570,12 @@ namespace nCine::Backends
 				io.AddMousePosEvent(mousePos.x, mousePos.y);
 				return true;
 			}
-			case SDL_MOUSEWHEEL: {
+			case SDL_EVENT_MOUSE_WHEEL: {
 				if (getViewportForWindowID(event->wheel.windowID) == nullptr)
 					return false;
-#if defined(WITH_SDL3)
 				// SDL3: wheel deltas are always float (preciseX/preciseY were merged into x/y)
 				float wheelX = -event->wheel.x;
 				const float wheelY = event->wheel.y;
-#elif SDL_VERSION_ATLEAST(2, 0, 18) // If this fails to compile on Emscripten: update to latest Emscripten!
-				float wheelX = -event->wheel.preciseX;
-				const float wheelY = event->wheel.preciseY;
-#else
-				float wheelX = static_cast<float>(-event->wheel.x);
-				const float wheelY = static_cast<float>(event->wheel.y);
-#endif
 #if defined(DEATH_TARGET_EMSCRIPTEN)
 				wheelX /= 100.0f;
 #endif
@@ -785,8 +583,8 @@ namespace nCine::Backends
 				io.AddMouseWheelEvent(wheelX, wheelY);
 				return true;
 			}
-			case SDL_MOUSEBUTTONDOWN:
-			case SDL_MOUSEBUTTONUP: {
+			case SDL_EVENT_MOUSE_BUTTON_DOWN:
+			case SDL_EVENT_MOUSE_BUTTON_UP: {
 				if (getViewportForWindowID(event->button.windowID) == nullptr)
 					return false;
 				int mouseButton;
@@ -815,36 +613,27 @@ namespace nCine::Backends
 				}
 
 				io.AddMouseSourceEvent(event->wheel.which == SDL_TOUCH_MOUSEID ? ImGuiMouseSource_TouchScreen : ImGuiMouseSource_Mouse);
-				io.AddMouseButtonEvent(mouseButton, (event->type == SDL_MOUSEBUTTONDOWN));
-				_mouseButtonsDown = (event->type == SDL_MOUSEBUTTONDOWN) ? (_mouseButtonsDown | (1 << mouseButton)) : (_mouseButtonsDown & ~(1 << mouseButton));
+				io.AddMouseButtonEvent(mouseButton, (event->type == SDL_EVENT_MOUSE_BUTTON_DOWN));
+				_mouseButtonsDown = (event->type == SDL_EVENT_MOUSE_BUTTON_DOWN) ? (_mouseButtonsDown | (1 << mouseButton)) : (_mouseButtonsDown & ~(1 << mouseButton));
 				return true;
 			}
-			case SDL_TEXTINPUT: {
+			case SDL_EVENT_TEXT_INPUT: {
 				if (getViewportForWindowID(event->text.windowID) == nullptr)
 					return false;
 				io.AddInputCharactersUTF8(event->text.text);
 				return true;
 			}
-			case SDL_KEYDOWN:
-			case SDL_KEYUP: {
+			case SDL_EVENT_KEY_DOWN:
+			case SDL_EVENT_KEY_UP: {
 				if (getViewportForWindowID(event->key.windowID) == nullptr)
 					return false;
-#if defined(WITH_SDL3)
 				// SDL3 removed the nested SDL_Keysym; keycode/scancode/modifiers are fields on the event
 				updateKeyModifiers(static_cast<SDL_Keymod>(event->key.mod));
 				const ImGuiKey key = sdlKeycodeToImGuiKey(event->key.key);
-				io.AddKeyEvent(key, (event->type == SDL_KEYDOWN));
+				io.AddKeyEvent(key, (event->type == SDL_EVENT_KEY_DOWN));
 				io.SetKeyEventNativeData(key, event->key.key, event->key.scancode, event->key.scancode);
-#else
-				updateKeyModifiers(static_cast<SDL_Keymod>(event->key.keysym.mod));
-				const ImGuiKey key = sdlKeycodeToImGuiKey(event->key.keysym.sym);
-				io.AddKeyEvent(key, (event->type == SDL_KEYDOWN));
-				// To support legacy indexing (<1.87 user code). Legacy backend uses SDLK_*** as indices to IsKeyXXX() functions.
-				io.SetKeyEventNativeData(key, event->key.keysym.sym, event->key.keysym.scancode, event->key.keysym.scancode);
-#endif
 				return true;
 			}
-#if defined(WITH_SDL3)
 			case SDL_EVENT_DISPLAY_ORIENTATION:
 			case SDL_EVENT_DISPLAY_ADDED:
 			case SDL_EVENT_DISPLAY_REMOVED:
@@ -884,52 +673,8 @@ namespace nCine::Backends
 				}
 				return true;
 #endif
-#else
-#if SDL_HAS_DISPLAY_EVENT
-			case SDL_DISPLAYEVENT: {
-				// 2.0.26 has SDL_DISPLAYEVENT_CONNECTED/SDL_DISPLAYEVENT_DISCONNECTED/SDL_DISPLAYEVENT_ORIENTATION,
-				// so change of DPI/Scaling are not reflected in this event. (SDL3 has it)
-				_wantUpdateMonitors = true;
-				return true;
-			}
-#endif
-			case SDL_WINDOWEVENT: {
-				// - When capturing mouse, SDL will send a bunch of conflicting LEAVE/ENTER event on every mouse move, but the final ENTER tends to be right.
-				// - However we won't get a correct LEAVE event for a captured window.
-				// - In some cases, when detaching a window from main viewport SDL may send SDL_WINDOWEVENT_ENTER one frame too late,
-				//   causing SDL_WINDOWEVENT_LEAVE on previous frame to interrupt drag operation by clear mouse position. This is why
-				//   we delay process the SDL_WINDOWEVENT_LEAVE events by one frame. See issue #5012 for details.
-#if defined(IMGUI_HAS_VIEWPORT)
-				ImGuiViewport* viewport = getViewportForWindowID(event->window.windowID);
-				if (viewport == nullptr) {
-					return false;
-				}
-#endif
-				const Uint8 windowEvent = event->window.event;
-				if (windowEvent == SDL_WINDOWEVENT_ENTER) {
-					_mouseWindowID = event->window.windowID;
-					_mouseLastLeaveFrame = 0;
-				} else if (windowEvent == SDL_WINDOWEVENT_LEAVE) {
-					_mouseLastLeaveFrame = ImGui::GetFrameCount() + 1;
-				} else if (windowEvent == SDL_WINDOWEVENT_FOCUS_GAINED) {
-					io.AddFocusEvent(true);
-				} else if (windowEvent == SDL_WINDOWEVENT_FOCUS_LOST) {
-					io.AddFocusEvent(false);
-				}
-#if defined(IMGUI_HAS_VIEWPORT)
-				else if (windowEvent == SDL_WINDOWEVENT_CLOSE) {
-					viewport->PlatformRequestClose = true;
-				} else if (windowEvent == SDL_WINDOWEVENT_MOVED) {
-					viewport->PlatformRequestMove = true;
-				} else if (windowEvent == SDL_WINDOWEVENT_RESIZED) {
-					viewport->PlatformRequestResize = true;
-				}
-#endif
-				return true;
-			}
-#endif
-			case SDL_CONTROLLERDEVICEADDED:
-			case SDL_CONTROLLERDEVICEREMOVED: {
+			case SDL_EVENT_GAMEPAD_ADDED:
+			case SDL_EVENT_GAMEPAD_REMOVED: {
 				_wantUpdateGamepadsList = true;
 				return true;
 			}
@@ -950,7 +695,7 @@ namespace nCine::Backends
 	{
 		ImGuiIO& io = ImGui::GetIO();
 
-		// We forward mouse input when hovered or captured (via SDL_MOUSEMOTION) or when focused (below)
+		// We forward mouse input when hovered or captured (via SDL_EVENT_MOUSE_MOTION) or when focused (below)
 #if SDL_HAS_CAPTURE_AND_GLOBAL_MOUSE
 		// - SDL_CaptureMouse() let the OS know, e.g., that our drags can extend outside of parent boundaries (we want updated position) and shouldn't trigger other operations outside.
 		// - Debuggers under Linux tends to leave captured mouse on break, which may be very inconvenient, so to mitigate the issue we wait until mouse has moved to begin capture.
@@ -960,24 +705,19 @@ namespace nCine::Backends
 				if (ImGui::IsMouseDragging(buttonN, 1.0f))
 					wantCapture = true;
 			}
-#if defined(WITH_SDL3)
 			SDL_CaptureMouse(wantCapture);
-#else
-			SDL_CaptureMouse(wantCapture ? SDL_TRUE : SDL_FALSE);
-#endif
 		}
 
 		SDL_Window* focusedWindow = SDL_GetKeyboardFocus();
 		const bool isAppFocused = (_window == focusedWindow);
 #else
 		SDL_Window* focusedWindow = _window;
-		const bool isAppFocused = (SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS) != 0; // SDL 2.0.3 and non-windowed systems: single-viewport only
+		const bool isAppFocused = (SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS) != 0; // Non-windowed systems: single viewport only
 #endif
 
 		if (isAppFocused) {
 			// (Optional) Set OS mouse position from Dear ImGui if requested (rarely used, only when ImGuiConfigFlags_NavEnableSetMousePos is enabled by user)
 			if (io.WantSetMousePos) {
-#if defined(WITH_SDL3)
 				// SDL3: the warp functions take float coordinates
 #if SDL_HAS_CAPTURE_AND_GLOBAL_MOUSE
 				if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
@@ -985,18 +725,9 @@ namespace nCine::Backends
 				else
 #endif
 					SDL_WarpMouseInWindow(_window, io.MousePos.x, io.MousePos.y);
-#else
-#if SDL_HAS_CAPTURE_AND_GLOBAL_MOUSE
-				if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
-					SDL_WarpMouseGlobal((int)io.MousePos.x, (int)io.MousePos.y);
-				else
-#endif
-					SDL_WarpMouseInWindow(_window, (int)io.MousePos.x, (int)io.MousePos.y);
-#endif
 			}
 
-			// (Optional) Fallback to provide mouse position when focused (SDL_MOUSEMOTION already provides this when hovered or captured)
-#if defined(WITH_SDL3)
+			// (Optional) Fallback to provide mouse position when focused (SDL_EVENT_MOUSE_MOTION already provides this when hovered or captured)
 			// SDL3: relative mouse mode is per-window; the global mouse state reports float coordinates
 			const bool isRelativeMouseMode = SDL_GetWindowRelativeMouseMode(_window);
 			if (_mouseCanUseGlobalState && _mouseButtonsDown == 0 && !isRelativeMouseMode) {
@@ -1013,22 +744,6 @@ namespace nCine::Backends
 #endif
 				io.AddMousePosEvent(mouseXGlobal, mouseYGlobal);
 			}
-#else
-			const bool isRelativeMouseMode = SDL_GetRelativeMouseMode() != 0;
-			if (_mouseCanUseGlobalState && _mouseButtonsDown == 0 && !isRelativeMouseMode) {
-				int windowX, windowY, mouseXGlobal, mouseYGlobal;
-				SDL_GetGlobalMouseState(&mouseXGlobal, &mouseYGlobal);
-				SDL_GetWindowPosition(_window, &windowX, &windowY);
-#if defined(IMGUI_HAS_VIEWPORT)
-				if (!(io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)) {
-					SDL_GetWindowPosition(focusedWindow, &windowX, &windowY);
-					mouseXGlobal -= windowX;
-					mouseYGlobal -= windowY;
-				}
-#endif
-				io.AddMousePosEvent(static_cast<float>(mouseXGlobal), static_cast<float>(mouseYGlobal));
-			}
-#endif
 		}
 
 #if defined(IMGUI_HAS_VIEWPORT)
@@ -1052,11 +767,7 @@ namespace nCine::Backends
 		ImGuiMouseCursor imguiCursor = ImGui::GetMouseCursor();
 		if (io.MouseDrawCursor || imguiCursor == ImGuiMouseCursor_None) {
 			// Hide OS mouse cursor if imgui is drawing it or if it wants no cursor
-#if defined(WITH_SDL3)
 			SDL_HideCursor();
-#else
-			SDL_ShowCursor(SDL_FALSE);
-#endif
 		} else {
 			// Show OS mouse cursor
 			SDL_Cursor* expectedCursor = (_mouseCursors[imguiCursor] ? _mouseCursors[imguiCursor] : _mouseCursors[ImGuiMouseCursor_Arrow]);
@@ -1064,57 +775,35 @@ namespace nCine::Backends
 				SDL_SetCursor(expectedCursor); // SDL function doesn't have an early out (see #6113)
 				_mouseLastCursor = expectedCursor;
 			}
-#if defined(WITH_SDL3)
 			SDL_ShowCursor();
-#else
-			SDL_ShowCursor(SDL_TRUE);
-#endif
 		}
 	}
 
-	// - On Windows the process needs to be marked DPI-aware!! SDL2 doesn't do it by default. You can call ::SetProcessDPIAware() or call ImGui_ImplWin32_EnableDpiAwareness() from Win32 backend.
-	// - Apple platforms use FramebufferScale so we always return 1.0f.
+		// - Apple platforms use FramebufferScale so we always return 1.0f.
 	// - Some accessibility applications are declaring virtual monitors with a DPI of 0.0f, see #7902. We preserve this value for caller to handle.
 	float ImGuiSdlInput::GetContentScaleForWindow(SDL_Window* window)
 	{
-#if defined(WITH_SDL3)
 		return GetContentScaleForDisplay(static_cast<int>(SDL_GetDisplayForWindow(window)));
-#else
-		return GetContentScaleForDisplay(SDL_GetWindowDisplayIndex(window));
-#endif
 	}
 
 	float ImGuiSdlInput::GetContentScaleForDisplay(int displayIndex)
 	{
-#if defined(WITH_SDL3)
 		// SDL3: SDL_GetDisplayDPI was replaced by a single content-scale factor keyed by SDL_DisplayID
 		const float contentScale = SDL_GetDisplayContentScale(static_cast<SDL_DisplayID>(displayIndex));
 		return (contentScale > 0.0f ? contentScale : 1.0f);
-#else
-#if SDL_HAS_PER_MONITOR_DPI
-#if !(defined(DEATH_TARGET_APPLE)) && !(defined(DEATH_TARGET_EMSCRIPTEN))
-		float dpi = 0.0f;
-		if (SDL_GetDisplayDPI(displayIndex, &dpi, nullptr, nullptr) == 0) {
-			return dpi / 96.0f;
-		}
-#endif
-#endif
-		IM_UNUSED(displayIndex);
-		return 1.0f;
-#endif
 	}
 
 	void ImGuiSdlInput::CloseGamepads()
 	{
 		if (_gamepadMode != GamepadMode::Manual) {
-			for (SDL_GameController* gamepad : _gamepads) {
-				SDL_GameControllerClose(gamepad);
+			for (SDL_Gamepad* gamepad : _gamepads) {
+				SDL_CloseGamepad(gamepad);
 			}
 			_gamepads.resize(0);
 		}
 	}
 
-	void ImGuiSdlInput::SetGamepadMode(GamepadMode mode, SDL_GameController** manualGamepadsArray, unsigned int manualGamepadsCount)
+	void ImGuiSdlInput::SetGamepadMode(GamepadMode mode, SDL_Gamepad** manualGamepadsArray, unsigned int manualGamepadsCount)
 	{
 		CloseGamepads();
 		if (mode == GamepadMode::Manual) {
@@ -1136,30 +825,17 @@ namespace nCine::Backends
 		// Update list of controller(s) to use
 		if (_wantUpdateGamepadsList && _gamepadMode != GamepadMode::Manual) {
 			CloseGamepads();
-#if defined(WITH_SDL3)
 			// SDL3 enumerates already-gamepad-capable devices directly (as instance IDs), so no SDL_IsGamepad check
 			int gamepadCount = 0;
 			SDL_JoystickID* gamepadIds = SDL_GetGamepads(&gamepadCount);
 			for (int n = 0; n < gamepadCount; n++) {
-				if (SDL_GameController* gamepad = SDL_GameControllerOpen(gamepadIds[n])) {
+				if (SDL_Gamepad* gamepad = SDL_OpenGamepad(gamepadIds[n])) {
 					_gamepads.push_back(gamepad);
 					if (_gamepadMode == GamepadMode::AutoFirst)
 						break;
 				}
 			}
 			SDL_free(gamepadIds);
-#else
-			const int joystickCount = SDL_NumJoysticks();
-			for (int n = 0; n < joystickCount; n++) {
-				if (SDL_IsGameController(n)) {
-					if (SDL_GameController* gamepad = SDL_GameControllerOpen(n)) {
-						_gamepads.push_back(gamepad);
-						if (_gamepadMode == GamepadMode::AutoFirst)
-							break;
-					}
-				}
-			}
-#endif
 			_wantUpdateGamepadsList = false;
 		}
 
@@ -1171,35 +847,35 @@ namespace nCine::Backends
 			return;
 		io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
 
-		// No need to call `ImGuiJoyMappedInput()` as the backend is using `SDL_GameController`
+		// No need to call `ImGuiJoyMappedInput()` as the backend is using `SDL_Gamepad`
 
 		// Update gamepad inputs
 		// clang-format off
 		const int thumbDeadZone = 8000; // SDL_gamecontroller.h suggests using this value.
-		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadStart, SDL_CONTROLLER_BUTTON_START);
-		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadBack, SDL_CONTROLLER_BUTTON_BACK);
-		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadFaceLeft, SDL_CONTROLLER_BUTTON_X);		// Xbox X, PS Square
-		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadFaceRight, SDL_CONTROLLER_BUTTON_B);		// Xbox B, PS Circle
-		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadFaceUp, SDL_CONTROLLER_BUTTON_Y);		// Xbox Y, PS Triangle
-		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadFaceDown, SDL_CONTROLLER_BUTTON_A);		// Xbox A, PS Cross
-		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadDpadLeft, SDL_CONTROLLER_BUTTON_DPAD_LEFT);
-		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadDpadRight, SDL_CONTROLLER_BUTTON_DPAD_RIGHT);
-		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadDpadUp, SDL_CONTROLLER_BUTTON_DPAD_UP);
-		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadDpadDown, SDL_CONTROLLER_BUTTON_DPAD_DOWN);
-		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadL1, SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
-		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadR1, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
-		updateGamepadAnalog(_gamepads, io, ImGuiKey_GamepadL2, SDL_CONTROLLER_AXIS_TRIGGERLEFT, 0.0f, 32767);
-		updateGamepadAnalog(_gamepads, io, ImGuiKey_GamepadR2, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 0.0f, 32767);
-		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadL3, SDL_CONTROLLER_BUTTON_LEFTSTICK);
-		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadR3, SDL_CONTROLLER_BUTTON_RIGHTSTICK);
-		updateGamepadAnalog(_gamepads, io, ImGuiKey_GamepadLStickLeft, SDL_CONTROLLER_AXIS_LEFTX, -thumbDeadZone, -32768);
-		updateGamepadAnalog(_gamepads, io, ImGuiKey_GamepadLStickRight, SDL_CONTROLLER_AXIS_LEFTX, +thumbDeadZone, +32767);
-		updateGamepadAnalog(_gamepads, io, ImGuiKey_GamepadLStickUp, SDL_CONTROLLER_AXIS_LEFTY, -thumbDeadZone, -32768);
-		updateGamepadAnalog(_gamepads, io, ImGuiKey_GamepadLStickDown, SDL_CONTROLLER_AXIS_LEFTY, +thumbDeadZone, +32767);
-		updateGamepadAnalog(_gamepads, io, ImGuiKey_GamepadRStickLeft, SDL_CONTROLLER_AXIS_RIGHTX, -thumbDeadZone, -32768);
-		updateGamepadAnalog(_gamepads, io, ImGuiKey_GamepadRStickRight, SDL_CONTROLLER_AXIS_RIGHTX, +thumbDeadZone, +32767);
-		updateGamepadAnalog(_gamepads, io, ImGuiKey_GamepadRStickUp, SDL_CONTROLLER_AXIS_RIGHTY, -thumbDeadZone, -32768);
-		updateGamepadAnalog(_gamepads, io, ImGuiKey_GamepadRStickDown, SDL_CONTROLLER_AXIS_RIGHTY, +thumbDeadZone, +32767);
+		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadStart, SDL_GAMEPAD_BUTTON_START);
+		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadBack, SDL_GAMEPAD_BUTTON_BACK);
+		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadFaceLeft, SDL_GAMEPAD_BUTTON_WEST);		// Xbox X, PS Square
+		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadFaceRight, SDL_GAMEPAD_BUTTON_EAST);		// Xbox B, PS Circle
+		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadFaceUp, SDL_GAMEPAD_BUTTON_NORTH);		// Xbox Y, PS Triangle
+		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadFaceDown, SDL_GAMEPAD_BUTTON_SOUTH);		// Xbox A, PS Cross
+		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadDpadLeft, SDL_GAMEPAD_BUTTON_DPAD_LEFT);
+		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadDpadRight, SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
+		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadDpadUp, SDL_GAMEPAD_BUTTON_DPAD_UP);
+		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadDpadDown, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadL1, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
+		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadR1, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
+		updateGamepadAnalog(_gamepads, io, ImGuiKey_GamepadL2, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, 0.0f, 32767);
+		updateGamepadAnalog(_gamepads, io, ImGuiKey_GamepadR2, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 0.0f, 32767);
+		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadL3, SDL_GAMEPAD_BUTTON_LEFT_STICK);
+		updateGamepadButton(_gamepads, io, ImGuiKey_GamepadR3, SDL_GAMEPAD_BUTTON_RIGHT_STICK);
+		updateGamepadAnalog(_gamepads, io, ImGuiKey_GamepadLStickLeft, SDL_GAMEPAD_AXIS_LEFTX, -thumbDeadZone, -32768);
+		updateGamepadAnalog(_gamepads, io, ImGuiKey_GamepadLStickRight, SDL_GAMEPAD_AXIS_LEFTX, +thumbDeadZone, +32767);
+		updateGamepadAnalog(_gamepads, io, ImGuiKey_GamepadLStickUp, SDL_GAMEPAD_AXIS_LEFTY, -thumbDeadZone, -32768);
+		updateGamepadAnalog(_gamepads, io, ImGuiKey_GamepadLStickDown, SDL_GAMEPAD_AXIS_LEFTY, +thumbDeadZone, +32767);
+		updateGamepadAnalog(_gamepads, io, ImGuiKey_GamepadRStickLeft, SDL_GAMEPAD_AXIS_RIGHTX, -thumbDeadZone, -32768);
+		updateGamepadAnalog(_gamepads, io, ImGuiKey_GamepadRStickRight, SDL_GAMEPAD_AXIS_RIGHTX, +thumbDeadZone, +32767);
+		updateGamepadAnalog(_gamepads, io, ImGuiKey_GamepadRStickUp, SDL_GAMEPAD_AXIS_RIGHTY, -thumbDeadZone, -32768);
+		updateGamepadAnalog(_gamepads, io, ImGuiKey_GamepadRStickDown, SDL_GAMEPAD_AXIS_RIGHTY, +thumbDeadZone, +32767);
 		// clang-format on
 	}
 
@@ -1210,22 +886,11 @@ namespace nCine::Backends
 		SDL_GetWindowSize(window, &w, &h);
 		if (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED)
 			w = h = 0;
-#if defined(WITH_SDL3)
 		// SDL3: unified pixel-size query (SDL_GL_GetDrawableSize / SDL_Vulkan_GetDrawableSize were removed)
 		if (renderer != nullptr)
 			SDL_GetRenderOutputSize(renderer, &displayW, &displayH);
 		else
 			SDL_GetWindowSizeInPixels(window, &displayW, &displayH);
-#else
-		if (renderer != nullptr)
-			SDL_GetRendererOutputSize(renderer, &displayW, &displayH);
-#if SDL_HAS_VULKAN
-		else if (SDL_GetWindowFlags(window) & SDL_WINDOW_VULKAN)
-			SDL_Vulkan_GetDrawableSize(window, &displayW, &displayH);
-#endif
-		else
-			SDL_GL_GetDrawableSize(window, &displayW, &displayH);
-#endif
 
 		if (outSize != nullptr)
 			*outSize = ImVec2(static_cast<float>(w), static_cast<float>(h));
@@ -1239,8 +904,7 @@ namespace nCine::Backends
 		ImGuiPlatformIO& pio = ImGui::GetPlatformIO();
 		pio.Monitors.resize(0);
 		_wantUpdateMonitors = false;
-#if defined(WITH_SDL3)
-		// SDL3 enumerates displays as opaque SDL_DisplayID values (SDL2 used a 0-based count/index)
+		// SDL3 enumerates displays as opaque SDL_DisplayID values
 		int display_count = 0;
 		SDL_DisplayID* displays = SDL_GetDisplays(&display_count);
 		for (int n = 0; n < display_count; n++) {
@@ -1262,29 +926,6 @@ namespace nCine::Backends
 			pio.Monitors.push_back(monitor);
 		}
 		SDL_free(displays);
-#else
-		int display_count = SDL_GetNumVideoDisplays();
-		for (int n = 0; n < display_count; n++) {
-			// Warning: the validity of monitor DPI information on Windows depends on the application DPI awareness settings, which generally needs to be set in the manifest or at runtime.
-			ImGuiPlatformMonitor monitor;
-			SDL_Rect r;
-			SDL_GetDisplayBounds(n, &r);
-			monitor.MainPos = monitor.WorkPos = ImVec2((float)r.x, (float)r.y);
-			monitor.MainSize = monitor.WorkSize = ImVec2((float)r.w, (float)r.h);
-#if SDL_HAS_USABLE_DISPLAY_BOUNDS
-			if (SDL_GetDisplayUsableBounds(n, &r) == 0 && r.w > 0 && r.h > 0) {
-				monitor.WorkPos = ImVec2((float)r.x, (float)r.y);
-				monitor.WorkSize = ImVec2((float)r.w, (float)r.h);
-			}
-#endif
-			float dpi_scale = GetContentScaleForDisplay(n);
-			if (dpi_scale <= 0.0f)
-				continue; // Some accessibility applications are declaring virtual monitors with a DPI of 0, see #7902.
-			monitor.DpiScale = dpi_scale;
-			monitor.PlatformHandle = (void*)(intptr_t)n;
-			pio.Monitors.push_back(monitor);
-		}
-#endif
 	}
 #endif
 
@@ -1312,7 +953,7 @@ namespace nCine::Backends
 			SDL_GL_MakeCurrent(mainViewportData->Window, mainViewportData->GLContext);
 		}
 
-		Uint32 sdl_flags = 0;
+		SDL_WindowFlags sdl_flags = 0;
 #if defined(WITH_RHI_VULKAN)
 		// The renderer creates a VkSurfaceKHR from this window, which SDL only allows on a Vulkan window
 		sdl_flags |= (useOpenGL ? SDL_WINDOW_OPENGL : SDL_WINDOW_VULKAN);
@@ -1322,32 +963,19 @@ namespace nCine::Backends
 #else
 		sdl_flags |= (useOpenGL ? SDL_WINDOW_OPENGL : 0);
 #endif
-#if defined(WITH_SDL3)
-		sdl_flags |= (Uint32)(SDL_GetWindowFlags(_window) & SDL_WINDOW_HIGH_PIXEL_DENSITY);
-#else
-		sdl_flags |= SDL_GetWindowFlags(_window) & SDL_WINDOW_ALLOW_HIGHDPI;
-#endif
+		sdl_flags |= (SDL_GetWindowFlags(_window) & SDL_WINDOW_HIGH_PIXEL_DENSITY);
 		sdl_flags |= SDL_WINDOW_HIDDEN;
 		sdl_flags |= (viewport->Flags & ImGuiViewportFlags_NoDecoration) ? SDL_WINDOW_BORDERLESS : 0;
 		sdl_flags |= (viewport->Flags & ImGuiViewportFlags_NoDecoration) ? 0 : SDL_WINDOW_RESIZABLE;
 #if !defined(DEATH_TARGET_WINDOWS)
-#if defined(WITH_SDL3)
 		// SDL3 removed SDL_WINDOW_SKIP_TASKBAR; SDL_WINDOW_UTILITY keeps the window out of the taskbar
 		sdl_flags |= (viewport->Flags & ImGuiViewportFlags_NoTaskBarIcon) ? SDL_WINDOW_UTILITY : 0;
-#else
-		sdl_flags |= (viewport->Flags & ImGuiViewportFlags_NoTaskBarIcon) ? SDL_WINDOW_SKIP_TASKBAR : 0;
 #endif
-#endif
-#if SDL_HAS_ALWAYS_ON_TOP
 		sdl_flags |= (viewport->Flags & ImGuiViewportFlags_TopMost) ? SDL_WINDOW_ALWAYS_ON_TOP : 0;
-#endif
-#if defined(WITH_SDL3)
 		// SDL3 dropped the x/y parameters from SDL_CreateWindow; the position is applied separately afterwards
 		vd->Window = SDL_CreateWindow("ImGui", (int)viewport->Size.x, (int)viewport->Size.y, sdl_flags);
 		SDL_SetWindowPosition(vd->Window, (int)viewport->Pos.x, (int)viewport->Pos.y);
-#else
-		vd->Window = SDL_CreateWindow("ImGui", (int)viewport->Pos.x, (int)viewport->Pos.y, (int)viewport->Size.x, (int)viewport->Size.y, sdl_flags);
-#endif
+		SDL_StartTextInput(vd->Window);
 		vd->WindowOwned = true;
 		if (useOpenGL) {
 			vd->GLContext = SDL_GL_CreateContext(vd->Window);
@@ -1359,7 +987,6 @@ namespace nCine::Backends
 
 		viewport->PlatformHandle = (void*)(std::intptr_t)SDL_GetWindowID(vd->Window);
 		viewport->PlatformHandleRaw = nullptr;
-#if defined(WITH_SDL3)
 		// SDL3 removed SDL_syswm.h; native window handles come from the window property store
 #if defined(DEATH_TARGET_WINDOWS)
 		HWND hwnd = (HWND)SDL_GetPointerProperty(SDL_GetWindowProperties(vd->Window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
@@ -1371,31 +998,13 @@ namespace nCine::Backends
 #elif defined(DEATH_TARGET_APPLE)
 		viewport->PlatformHandleRaw = SDL_GetPointerProperty(SDL_GetWindowProperties(vd->Window), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr);
 #endif
-#else
-		SDL_SysWMinfo info;
-		SDL_VERSION(&info.version);
-		if (SDL_GetWindowWMInfo(vd->Window, &info)) {
-#if defined(SDL_VIDEO_DRIVER_WINDOWS)
-			viewport->PlatformHandleRaw = info.info.win.window;
-#elif defined(DEATH_TARGET_APPLE) && defined(SDL_VIDEO_DRIVER_COCOA)
-			viewport->PlatformHandleRaw = (void*)info.info.cocoa.window;
-#endif
-
-#if defined(DEATH_TARGET_WINDOWS)
-			if (windowIconSmall != NULL)
-				::SendMessage(info.info.win.window, WM_SETICON, ICON_SMALL, (LPARAM)windowIconSmall);
-			if (windowIcon != NULL)
-				::SendMessage(info.info.win.window, WM_SETICON, ICON_BIG, (LPARAM)windowIcon);
-#endif
-		}
-#endif
 	}
 
 	void ImGuiSdlInput::OnDestroyWindow(ImGuiViewport* viewport)
 	{
 		if (ViewportData* vd = (ViewportData*)viewport->PlatformUserData) {
 			if (vd->GLContext && vd->WindowOwned) {
-				SDL_GL_DeleteContext(vd->GLContext);
+				SDL_GL_DestroyContext(vd->GLContext);
 			}
 			if (vd->Window && vd->WindowOwned) {
 				SDL_DestroyWindow(vd->Window);
@@ -1416,7 +1025,7 @@ namespace nCine::Backends
 		HWND hwnd = (HWND)viewport->PlatformHandleRaw;
 
 		// SDL hack: Hide icon from task bar
-		// Note: SDL 2.0.6+ has a SDL_WINDOW_SKIP_TASKBAR flag which is supported under Windows but the way it create the window breaks our seamless transition.
+
 		if (viewport->Flags & ImGuiViewportFlags_NoTaskBarIcon) {
 			LONG ex_style = ::GetWindowLong(hwnd, GWL_EXSTYLE);
 			ex_style &= ~WS_EX_APPWINDOW;
@@ -1425,15 +1034,7 @@ namespace nCine::Backends
 		}
 #endif
 
-#if SDL_HAS_SHOW_WINDOW_ACTIVATION_HINT
-		SDL_SetHint(SDL_HINT_WINDOW_NO_ACTIVATION_WHEN_SHOWN, (viewport->Flags & ImGuiViewportFlags_NoFocusOnAppearing) ? "1" : "0");
-#elif defined(DEATH_TARGET_WINDOWS)
-		// SDL hack: SDL always activate/focus windows :/
-		if (viewport->Flags & ImGuiViewportFlags_NoFocusOnAppearing) {
-			::ShowWindow(hwnd, SW_SHOWNA);
-			return;
-		}
-#endif
+		SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, (viewport->Flags & ImGuiViewportFlags_NoFocusOnAppearing) ? "0" : "1");
 
 		SDL_ShowWindow(vd->Window);
 	}
@@ -1500,10 +1101,8 @@ namespace nCine::Backends
 
 	void ImGuiSdlInput::OnSetWindowAlpha(ImGuiViewport* viewport, float alpha)
 	{
-#if SDL_HAS_WINDOW_ALPHA
 		ViewportData* vd = (ViewportData*)viewport->PlatformUserData;
 		SDL_SetWindowOpacity(vd->Window, alpha);
-#endif
 	}
 
 	void ImGuiSdlInput::OnRenderWindow(ImGuiViewport* viewport, void*)

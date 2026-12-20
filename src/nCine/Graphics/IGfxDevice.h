@@ -26,24 +26,17 @@ namespace nCine
 		
 		Abstracts the platform window and OpenGL context: it owns the window mode, the chosen display mode and
 		the context creation attributes, exposes the window/drawable resolution used to set up the viewport, and
-		enumerates the connected monitors and their video modes. Concrete back-ends (SDL, GLFW, Qt5, Android, ...)
+		enumerates the connected monitors and their video modes. Concrete graphics devices
 		implement the platform-specific operations such as resolution changes and buffer swapping.
 	*/
 	class IGfxDevice
 	{
 		friend class Application;
-#if (defined(WITH_SDL2) || defined(WITH_SDL3))
 		friend class MainApplication;
-#endif
 
 	public:
 		static constexpr std::uint32_t MaxMonitors = 4;
-#if defined(WITH_QT5)
-		// Qt5 cannot query the list of supported video modes of a monitor
-		static constexpr std::uint32_t MaxVideoModes = 1;
-#else
 		static constexpr std::uint32_t MaxVideoModes = 128;
-#endif
 
 		/** @brief Initial properties of the application window */
 		struct WindowMode
@@ -423,9 +416,6 @@ namespace nCine
 		static bool EmscriptenHandleResize(int eventType, const EmscriptenUiEvent* event, void* userData);
 		static bool EmscriptenHandleFullscreen(int eventType, const EmscriptenFullscreenChangeEvent* event, void* userData);
 
-#if defined(WITH_GLFW)
-		static bool EmscriptenHandleFocus(int eventType, const EmscriptenFocusEvent* event, void* userData);
-#endif
 #endif
 	};
 

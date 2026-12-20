@@ -88,9 +88,7 @@
 
 // Check platform-specific capabilities
 /** @brief Whether the current platform supports a gamepad rumble, see @relativeref{nCine,IInputManager::JoystickRumble()} */
-#if defined(WITH_SDL2) || defined(WITH_SDL3) || defined(DOXYGEN_GENERATING_OUTPUT)
 #define NCINE_HAS_GAMEPAD_RUMBLE
-#endif
 
 #define NCINE_HAS_KEYBOARD
 /** @brief Whether the current platform has non-fullscreen windows */

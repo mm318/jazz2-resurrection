@@ -15,14 +15,7 @@ extern "C"
 #if defined(WITH_GLEW)
 #pragma comment(lib, "../Libs/Windows/x64/glew32.lib")
 #endif
-#if defined(WITH_GLFW)
-#pragma comment(lib, "../Libs/Windows/x64/glfw3dll.lib")
-#endif
-#if defined(WITH_SDL3)
 #pragma comment(lib, "../Libs/Windows/x64/SDL3.lib")
-#elif defined(WITH_SDL2)
-#pragma comment(lib, "../Libs/Windows/x64/SDL2.lib")
-#endif
 #if defined(WITH_AUDIO)
 #pragma comment(lib, "../Libs/Windows/x64/OpenAL32.lib")
 #endif
@@ -30,14 +23,7 @@ extern "C"
 #if defined(WITH_GLEW)
 #pragma comment(lib, "../Libs/Windows/x86/glew32.lib")
 #endif
-#if defined(WITH_GLFW)
-#pragma comment(lib, "../Libs/Windows/x86/glfw3dll.lib")
-#endif
-#if defined(WITH_SDL3)
 #pragma comment(lib, "../Libs/Windows/x86/SDL3.lib")
-#elif defined(WITH_SDL2)
-#pragma comment(lib, "../Libs/Windows/x86/SDL2.lib")
-#endif
 #if defined(WITH_AUDIO)
 #pragma comment(lib, "../Libs/Windows/x86/OpenAL32.lib")
 #endif
@@ -1806,7 +1792,7 @@ namespace nCine
 
 		char logEntryWithColors[MaxLogEntryLength + 24];
 
-#if !defined(DEATH_TRACE_LOG_PATH) // Log to stdout only if file logging is not force enabled
+#if !defined(DEATH_TRACE_LOG_PATH)
 #if defined(DEATH_TARGET_WINDOWS) && defined(DEATH_DEBUG)
 		if (__consoleType >= ConsoleType::Redirect) {
 #endif
@@ -2258,7 +2244,7 @@ namespace nCine
 		// Idempotent on purpose: an entry point that can do it earlier than PreInitCommon() should, so that
 		// everything it does afterwards - platform bring-up included - can report what it finds through the
 		// ordinary LOG* macros instead of writing to a stream of its own. MainApplication, AndroidApplication,
-		// UwpApplication and Qt5Widget all do; the libretro core cannot (there is no application object
+		// UwpApplication all do; the libretro core cannot (there is no application object
 		// before its own Init(), which calls PreInitCommon() as its first statement), so this call stands
 		// for it, and for anything else that never gets there any earlier.
 		if (__traceInitialized) {

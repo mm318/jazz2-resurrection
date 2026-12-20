@@ -2,7 +2,7 @@
 
 #include "SdlGfxDevice.h"
 
-#if ((defined(WITH_SDL2) || defined(WITH_SDL3)) && defined(NCINE_HAS_AUXILIARY_WINDOWS)) || defined(DOXYGEN_GENERATING_OUTPUT)
+#if defined(NCINE_HAS_AUXILIARY_WINDOWS) || defined(DOXYGEN_GENERATING_OUTPUT)
 
 namespace nCine::Backends
 {

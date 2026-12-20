@@ -4,13 +4,15 @@
 
 #include "../../AudioDeviceBase.h"
 
+struct SDL_AudioStream;
+
 namespace nCine
 {
 	/**
-		@brief Implementation of @ref IAudioDevice on top of SDL2's audio queue
+		@brief Implementation of @ref IAudioDevice on top of SDL3 audio streams
 
 		Sources are mixed in software on the main
-		thread and handed to `SDL_QueueAudio()` rather than an audio callback, so no lock is needed; latency
+		thread and handed to `SDL_PutAudioStreamData()` rather than an audio callback, so no lock is needed; latency
 		is bounded by @ref TargetQueuedFrames.
 	*/
 	class SdlAudioDevice : public AudioDeviceBase
@@ -64,7 +66,7 @@ namespace nCine
 		static constexpr std::int32_t MaxQueuedBuffers = 4;
 		/** @brief The device is opened as stereo; SDL downmixes if the hardware is not */
 		static constexpr std::int32_t ChannelCount = 2;
-		/** @brief Frames mixed per block, and the size SDL is asked to call for */
+		/** @brief Frames mixed per block */
 		static constexpr std::int32_t BlockFrames = 1024;
 		/**
 			@brief Frames the queue is kept topped up to
@@ -113,10 +115,10 @@ namespace nCine
 		bool _suspended;
 		/** @brief Whether this instance is the one that brought SDL's audio subsystem up, and so has to take it down */
 		bool _subsystemInitialized;
-		/** @brief Rate the device actually opened at, which is what the mixer resamples to */
+		/** @brief Input sample rate of the stream, which is what the mixer resamples to */
 		std::int32_t _outputFrequency;
-		/** @brief SDL's device id; zero means the device never opened and everything here is inert */
-		std::uint32_t _deviceId;
+		/** @brief Playback stream; destroying it also closes its audio device */
+		SDL_AudioStream* _stream;
 
 		/** @brief The one block the mixer fills before handing it to SDL */
 		std::int16_t* _block;

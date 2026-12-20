@@ -12,10 +12,6 @@
 #include "../tracy.h"
 #include "../../Main.h"
 
-#if defined(WITH_QT5)
-#include "Qt5GfxDevice.h"
-#endif
-
 namespace nCine
 {
 	SmallVector<Viewport*> Viewport::_chain;
@@ -541,16 +537,7 @@ namespace nCine
 		}
 
 		if (_type == Type::WithTexture) {
-#if defined(WITH_QT5)
-			Qt5GfxDevice& gfxDevice = static_cast<Qt5GfxDevice&>(theApplication().gfxDevice());
-			gfxDevice.bindDefaultDrawFramebufferObject();
-#if defined(RHI_RENDER_TARGETS_BOTTOM_UP)
-			// What UnbindDraw() would have told the device
-			RHI::Device::SetRenderTargetBound(false);
-#endif
-#else
 			RHI::RenderTarget::UnbindDraw();
-#endif
 			// Every viewport that renders into a texture is drawn before the one it feeds binds its own, so the
 			// screen is what is bound now
 			RenderResources::_renderTargetBound = false;

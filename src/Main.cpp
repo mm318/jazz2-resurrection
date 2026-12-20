@@ -58,7 +58,7 @@ using namespace Jazz2::Multiplayer;
 #include "TermLogo.h"
 #endif
 
-#if defined(DEATH_TARGET_WINDOWS) && !defined(WITH_QT5)
+#if defined(DEATH_TARGET_WINDOWS)
 #include <cstdlib> // for `__argc` and `__argv`
 #endif
 
@@ -2323,7 +2323,7 @@ bool GameEventHandler::RunLevelPackCommands(const AppConfiguration& config, bool
 }
 #endif
 
-#if defined(DEATH_TARGET_WINDOWS) && !defined(WITH_QT5)
+#if defined(DEATH_TARGET_WINDOWS)
 #if defined(WITH_MULTIPLAYER) && defined(DEDICATED_SERVER)
 int wmain(int argc, wchar_t* argv[])
 {

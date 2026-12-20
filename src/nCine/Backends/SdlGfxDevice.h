@@ -1,36 +1,17 @@
 #pragma once
 
-#if defined(WITH_SDL2) || defined(WITH_SDL3) || defined(DOXYGEN_GENERATING_OUTPUT)
-
 #include "../Primitives/Vector2.h"
 #include "../Graphics/IGfxDevice.h"
 #include "../Graphics/DisplayMode.h"
 
-#if !defined(ZIG_BUILD) && defined(__has_include)
-#if defined(WITH_SDL3) && __has_include("SDL3/SDL.h")
-#define __HAS_LOCAL_SDL3
-#elif __has_include("SDL2/SDL.h")
-#define __HAS_LOCAL_SDL
-#endif
-#endif
-#if defined(WITH_SDL3)
-#if defined(__HAS_LOCAL_SDL3)
-#include "SDL3/SDL.h"
-#else
 #include <SDL3/SDL.h>
-#endif
-#elif defined(__HAS_LOCAL_SDL)
-#include "SDL2/SDL.h"
-#else
-#include <SDL.h>
-#endif
 
 namespace nCine::Backends
 {
 	/**
-		@brief SDL2-based graphics device
+		@brief SDL3-based graphics device
 		
-		Manages the application window and OpenGL context using the SDL2 library.
+		Manages the application window and OpenGL context using the SDL3 library.
 	*/
 	class SdlGfxDevice : public IGfxDevice
 	{
@@ -63,7 +44,7 @@ namespace nCine::Backends
 		/**
 		 * @brief Returns `true` if the specified window ID refers to the main window
 		 *
-		 * @param windowId	SDL2 window identifier to compare against the main window
+		 * @param windowId	SDL3 window identifier to compare against the main window
 		 */
 		static inline bool IsMainWindow(std::uint32_t windowId)
 		{
@@ -71,24 +52,22 @@ namespace nCine::Backends
 			return (windowHandle == _windowHandle);
 		}
 
-		/** @brief Returns the SDL2 handle of the main window */
+		/** @brief Returns the SDL3 handle of the main window */
 		static inline SDL_Window* GetWindowHandle()
 		{
 			return _windowHandle;
 		}
 
-		/** @brief Returns the SDL2 OpenGL context handle */
+		/** @brief Returns the SDL3 OpenGL context handle */
 		static inline SDL_GLContext GetGlContextHandle()
 		{
 			return _glContextHandle;
 		}
 
 		/**
-		 * @brief Queries a window's drawable (pixel) size the way the active RHI backend measures it
+		 * @brief Queries a window's drawable size in pixels
 		 *
-		 * Confines the per-backend drawable-size query (SDL renderer output size on the software backend,
-		 * `SDL_GL_GetDrawableSize` elsewhere) to one place; @p fallbackWidth / @p fallbackHeight are used
-		 * when the query returns a non-positive size.
+		 * Uses @p fallbackWidth / @p fallbackHeight when the query returns a non-positive size.
 		 */
 		static void QueryDrawableSize(SDL_Window* windowHandle, int fallbackWidth, int fallbackHeight, int& width, int& height);
 
@@ -139,9 +118,9 @@ namespace nCine::Backends
 		void UpdateMonitors() override;
 
 	private:
-		/** @brief SDL2 window handle */
+		/** @brief SDL3 window handle */
 		static SDL_Window* _windowHandle;
-		/** @brief SDL2 OpenGL context handle */
+		/** @brief SDL3 OpenGL context handle */
 		static SDL_GLContext _glContextHandle;
 		/** @brief Fullscreen state of the main window as the window system last reported it (see @ref SyncFullscreenState()) */
 		bool _isWindowFullscreen = false;
@@ -151,8 +130,8 @@ namespace nCine::Backends
 		/** @brief Deleted assignment operator */
 		SdlGfxDevice& operator=(const SdlGfxDevice&) = delete;
 
-		/** @brief Initializes the SDL2 video subsystem */
-		void InitGraphics(bool enableWindowScaling);
+		/** @brief Initializes the SDL3 video subsystem */
+		void InitGraphics();
 		/** @brief Initializes the OpenGL graphics context */
 		void InitDevice(int windowPosX, int windowPosY, bool isResizable);
 
@@ -161,5 +140,3 @@ namespace nCine::Backends
 		friend class SdlInputManager;
 	};
 }
-
-#endif

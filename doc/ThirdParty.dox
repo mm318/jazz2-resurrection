@@ -21,8 +21,7 @@ It has been developed in @m_class{m-icon} ![](https://resources.jetbrains.com/st
     -   @m_class{m-doc} [zlib](https://www.zlib.net/) library --- licensed under [zlib License](https://www.zlib.net/zlib_license.html)
 -   **Backends**
     -   @m_class{m-doc} [GLEW](https://glew.sourceforge.net/) library --- licensed under Modified BSD License, Mesa 3-D License (MIT) and Khronos License (MIT)
-    -   @m_class{m-doc} [GLFW](https://www.glfw.org/) library --- licensed under [MIT/Expat License](https://github.com/glfw/glfw/blob/master/LICENSE.md)
-    -   @m_class{m-doc} [SDL2](https://www.libsdl.org/) library --- licensed under [zlib License](https://github.com/libsdl-org/SDL/blob/main/LICENSE.txt)
+    -   @m_class{m-doc} [SDL3](https://www.libsdl.org/) library --- licensed under [zlib License](https://github.com/libsdl-org/SDL/blob/main/LICENSE.txt)
     -   @m_class{m-doc} [OpenAL](https://github.com/kcat/openal-soft) library --- licensed under [LGPL License](https://github.com/kcat/openal-soft/blob/master/COPYING)
 -   **Additional components** and optional features
     -   @m_class{m-doc} [AngelScript](https://www.angelcode.com/angelscript/) library --- licensed under [zlib License](https://www.angelcode.com/angelscript/sdk/docs/manual/doc_license.html)

@@ -51,23 +51,7 @@
 #define _i4 ""
 #endif
 
-#if defined(WITH_GLFW)
-#if defined(EMSCRIPTEN_USE_PORT_CONTRIB_GLFW3)
-#define _i5 "\nGLFW/contrib \f[c:#707070]· \f[h:80]https://github.com/pongasoft/emscripten-glfw\f[/h]\f[/c]"
-#else
-#define _i5 "\nGLFW \f[c:#707070]· \f[h:80]https://www.glfw.org/\f[/h]\f[/c]"
-#endif
-#elif defined(WITH_QT5)
-#define _i5 "\nQt5 \f[c:#707070]· \f[h:80]https://www.qt.io/\f[/h]\f[/c]"
-#elif defined(WITH_SDL3)
 #define _i5 "\nSDL3 \f[c:#707070]· \f[h:80]https://www.libsdl.org/\f[/h]\f[/c]"
-#elif defined(WITH_SDL2)
-#define _i5 "\nSDL2 \f[c:#707070]· \f[h:80]https://www.libsdl.org/\f[/h]\f[/c]"
-// The consoles have no windowing library: their window, input and audio backends sit directly on the SDK, which
-// is what is credited here (the rendering backend above sits on it as well)
-#else
-#define _i5 ""
-#endif
 
 // GLEW is an OpenGL extension loader - irrelevant to the non-OpenGL backends
 #if defined(WITH_GLEW) && defined(WITH_RHI_GL)

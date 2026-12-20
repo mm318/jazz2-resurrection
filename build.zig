@@ -94,7 +94,7 @@ pub fn build(b: *Build) void {
         },
     });
     const tests = b.addExecutable(.{ .name = "shared-tests", .root_module = test_mod });
-    const test_step = b.step("test", "Test the shared library and asset tooling without game data");
+    const test_step = b.step("test", "Test the shared library, SDL backends and asset tooling without game data");
     test_step.dependOn(&b.addRunArtifact(tests).step);
     const asset_tests = b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("assets/Assets.zig"),
@@ -105,6 +105,7 @@ pub fn build(b: *Build) void {
     const audio_tests = b.addRunArtifact(audioAssetTests(b));
     audio_tests.addFileArg(b.path("tests/data/resampled.ogg"));
     test_step.dependOn(&audio_tests.step);
+    test_step.dependOn(&b.addRunArtifact(sdlBackendTests(b)).step);
 
     const asset_tool = assetPacker(b);
     const install_asset = b.addInstallArtifact(asset_tool, .{});
@@ -293,7 +294,6 @@ fn createJazz2Module(b: *Build, cfg: Settings, layer: Layer) *Build.Module {
     for ([_][]const u8{
         "ZIG_BUILD",
         "DEATH_TRACE",
-        "WITH_SDL2",
         "SDL_MAIN_HANDLED",
         "WITH_RHI_GL",
         "WITH_AUDIO",
@@ -330,9 +330,13 @@ fn createJazz2Module(b: *Build, cfg: Settings, layer: Layer) *Build.Module {
     if (layer == .shared) mod.linkLibrary(zlib.artifact("z"));
 
     if (layer != .shared) {
-        const sdl = b.dependency("sdl", options).artifact("SDL2");
+        const sdl = b.dependency("sdl", .{
+            .target = cfg.target,
+            .optimize = .fast,
+            .system_include_path = cfg.sysroot,
+            .emscripten_pthreads = cfg.target.result.os.tag == .emscripten,
+        }).artifact("SDL3");
         mod.addIncludePath(sdl.getEmittedIncludeTree());
-        mod.addIncludePath(sdl.getEmittedIncludeTree().path(b, "SDL2"));
         if (layer == .engine) mod.linkLibrary(sdl);
 
         for ([_][2][]const u8{ .{ "vorbis", "vorbis" }, .{ "openmpt", "openmpt" } }) |dep| {
@@ -488,6 +492,33 @@ fn audioAssetTests(b: *Build) *Build.Step.Compile {
     });
     if (b.graph.host.result.os.tag == .windows) mod.linkSystemLibrary("shlwapi", .{});
     return b.addExecutable(.{ .name = "audio-asset-tests", .root_module = mod });
+}
+
+fn sdlBackendTests(b: *Build) *Build.Step.Compile {
+    const sdl = b.dependency("sdl", .{ .target = b.graph.host, .optimize = .fast }).artifact("SDL3");
+    const mod = b.createModule(.{
+        .target = b.graph.host,
+        .optimize = .debug,
+        .link_libc = true,
+        .link_libcpp = true,
+    });
+    for ([_][]const u8{ "src", "src/Shared", "deps" }) |include| mod.addIncludePath(b.path(include));
+    mod.linkLibrary(sdl);
+    mod.linkLibrary(shaderShared(b));
+    mod.addCSourceFiles(.{
+        .files = &.{
+            "tests/SdlBackendTests.cpp",
+            "src/Utilities/ShaderCompiler/Trace.cpp",
+            "src/nCine/Audio/AudioDeviceBase.cpp",
+            "src/nCine/Audio/Backends/SDL/SdlAudioDevice.cpp",
+            "src/nCine/Backends/SdlKeys.cpp",
+            "src/nCine/Base/Clock.cpp",
+            "src/nCine/Base/TimeStamp.cpp",
+        },
+        .flags = &.{ "-std=c++20", "-DZIG_BUILD", "-DDEATH_TRACE", "-DWITH_AUDIO", "-DWITH_SDLAUDIO" },
+    });
+    if (b.graph.host.result.os.tag == .windows) mod.linkSystemLibrary("shlwapi", .{});
+    return b.addExecutable(.{ .name = "sdl-backend-tests", .root_module = mod });
 }
 
 fn shaderCompiler(b: *Build) *Build.Step.Compile {
